@@ -161,11 +161,13 @@ def test_rejected_handshake_does_not_show_login() -> None:
                     await asyncio.wait_for(connection.connect(), 5)
         finally:
             await runner.cleanup()
-        assert str(error.value).startswith(
-            "Error connecting to server: 500, message='Invalid response status'"
+        assert str(error.value) == (
+            "Error connecting to server: 500, message='Invalid response status', "
+            f"url='ws://127.0.0.1:{port}/jsonrpc'"
         )
-        assert logins[1] in str(error.value.__cause__)
+        assert logins[1] in repr(error.value.__cause__)
         for login in logins:
+            assert login not in str(error.value.__cause__)
             assert login not in str(error.value)
             assert login not in repr(error.value)
 

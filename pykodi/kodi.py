@@ -116,20 +116,9 @@ def _basic_auth_header(username: str, password: str) -> str:
     return "Basic " + base64.b64encode(credentials).decode("ascii")
 
 
-def _transport_error_text(error: jsonrpc_base.jsonrpc.TransportError) -> str:
-    """Return the text of a transport error and of the error it wraps."""
-    # str() of the whole error shows the repr of the wrapped aiohttp error,
-    # which can hold the request headers with the login
-    text = str(error.args[0])
-    cause = error.args[-1]
-    if isinstance(cause, BaseException):
-        text += f": {str(cause) or type(cause).__name__}"
-    return text
-
-
 def is_error_response(error: jsonrpc_base.jsonrpc.ProtocolError) -> bool:
     """Return whether Kodi answered the request with a JSON-RPC error object."""
-    return len(error.args) == 3
+    return len(error.args) == 3 and isinstance(error.args[2].get("error"), dict)
 
 
 def is_unauthorized(error: jsonrpc_base.jsonrpc.TransportError) -> bool:
@@ -428,7 +417,7 @@ class KodiWSConnection(KodiConnection):
             try:
                 handshake.result()
             except jsonrpc_base.jsonrpc.TransportError as error:
-                raise CannotConnectError(_transport_error_text(error)) from error
+                raise CannotConnectError(str(error)) from error
 
     async def _ws_connect(self) -> Callable[["asyncio.Task[None]"], None]:
         """Open the websocket and keep its read loop task.
@@ -536,7 +525,7 @@ class Kodi:
             if is_unauthorized(error):
                 raise InvalidAuthError from error
             else:
-                raise CannotConnectError(_transport_error_text(error)) from error
+                raise CannotConnectError(str(error)) from error
 
     async def get_application_properties(self, properties: List[str]) -> Dict[str, Any]:
         """Get value of given properties."""

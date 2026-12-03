@@ -241,3 +241,46 @@ def test_filter_and_limits_reach_kodi() -> None:
             await runner.cleanup()
 
     assert asyncio.run(run()) == {"filter": TITLE_RULE, "limits": FIRST_20}
+
+
+@pytest.mark.parametrize(
+    ("method", "arguments"),
+    [
+        pytest.param("get_albums", {"album_id": 3}, id="albums_by_album"),
+        pytest.param(
+            "get_albums", {"artist_id": 2, "album_id": 3}, id="albums_by_both"
+        ),
+        pytest.param("get_songs", {"artist_id": 2, "album_id": 3}, id="songs_by_both"),
+        pytest.param(
+            "get_songs",
+            {"artist_id": 2, "album_id": 3, "filter": TITLE_RULE},
+            id="songs_by_all",
+        ),
+    ],
+)
+def test_library_ids_kodi_cannot_filter_by_are_rejected(
+    method: str, arguments: Dict[str, Any]
+) -> None:
+    kodi, calls = recording_kodi()
+
+    with pytest.raises(ValueError):
+        asyncio.run(getattr(kodi, method)(**arguments))
+
+    assert calls == []
+
+
+def test_album_id_is_rejected_when_given_by_position() -> None:
+    kodi, calls = recording_kodi()
+
+    with pytest.raises(ValueError):
+        asyncio.run(kodi.get_albums(None, 3))
+
+    assert calls == []
+
+
+def test_album_id_zero_is_not_rejected() -> None:
+    kodi, calls = recording_kodi()
+
+    asyncio.run(kodi.get_albums(None, 0))
+
+    assert calls == [("AudioLibrary.GetAlbums", {})]

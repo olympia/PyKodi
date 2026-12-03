@@ -115,6 +115,9 @@ def protocol_error(reply: Dict[str, Any]) -> pykodi.ProtocolError:
             id="error_object",
         ),
         pytest.param({}, False, id="no_result"),
+        pytest.param({"error": "Method not found."}, False, id="error_not_an_object"),
+        pytest.param({"error": []}, False, id="error_list"),
+        pytest.param({"error": {}}, True, id="empty_error_object"),
     ],
 )
 def test_is_error_response(reply: Dict[str, Any], expected: bool) -> None:

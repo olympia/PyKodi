@@ -271,7 +271,7 @@ def test_refused_connection_on_port_with_401() -> None:
 def test_unknown_host_with_401() -> None:
     with pytest.raises(CannotConnectError) as error:
         asyncio.run(ping("kodi401.invalid", 8080, resolver=NoHosts()))
-    assert "kodi401.invalid not found" in str(error.value.__cause__)
+    assert "kodi401.invalid not found" in repr(error.value.__cause__)
 
 
 def ping_with_raw_reply(reply: bytes, keep_open: bool, request_timeout: float) -> None:

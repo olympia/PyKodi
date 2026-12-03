@@ -717,13 +717,17 @@ class Kodi:
         await self._server.Playlist.Clear(**{"playlistid": 0})
 
     async def get_artists(
-        self, properties: Optional[List[str]] = None
+        self,
+        properties: Optional[List[str]] = None,
+        *,
+        filter: Optional[Dict[str, Any]] = None,
+        limits: Optional[Dict[str, int]] = None,
     ) -> Dict[str, Any]:
         """Get artists list."""
         return cast(
             Dict[str, Any],
             await self._server.AudioLibrary.GetArtists(
-                **_build_query(properties=properties)
+                **_build_query(properties=properties, filter=filter, limits=limits)
             ),
         )
 
@@ -743,18 +747,29 @@ class Kodi:
         artist_id: Optional[int] = None,
         album_id: Optional[int] = None,
         properties: Optional[List[str]] = None,
+        *,
+        filter: Optional[Dict[str, Any]] = None,
+        limits: Optional[Dict[str, int]] = None,
     ) -> Dict[str, Any]:
-        """Get albums list."""
-        filter: Dict[str, int] = {}
+        """Get albums list.
+
+        Kodi takes one filter, so filter cannot be combined with artist_id or
+        album_id.
+        """
+        id_filter: Dict[str, int] = {}
         if artist_id:
-            filter["artistid"] = artist_id
+            id_filter["artistid"] = artist_id
         if album_id:
-            filter["albumid"] = album_id
+            id_filter["albumid"] = album_id
+        if filter and id_filter:
+            raise ValueError("filter cannot be combined with artist_id or album_id")
 
         return cast(
             Dict[str, Any],
             await self._server.AudioLibrary.GetAlbums(
-                **_build_query(filter=filter, properties=properties)
+                **_build_query(
+                    filter=filter or id_filter, properties=properties, limits=limits
+                )
             ),
         )
 
@@ -774,29 +789,44 @@ class Kodi:
         artist_id: Optional[int] = None,
         album_id: Optional[int] = None,
         properties: Optional[List[str]] = None,
+        *,
+        filter: Optional[Dict[str, Any]] = None,
+        limits: Optional[Dict[str, int]] = None,
     ) -> Dict[str, Any]:
-        """Get songs list."""
-        filter: Dict[str, int] = {}
+        """Get songs list.
+
+        Kodi takes one filter, so filter cannot be combined with artist_id or
+        album_id.
+        """
+        id_filter: Dict[str, int] = {}
         if artist_id:
-            filter["artistid"] = artist_id
+            id_filter["artistid"] = artist_id
         if album_id:
-            filter["albumid"] = album_id
+            id_filter["albumid"] = album_id
+        if filter and id_filter:
+            raise ValueError("filter cannot be combined with artist_id or album_id")
 
         return cast(
             Dict[str, Any],
             await self._server.AudioLibrary.GetSongs(
-                **_build_query(filter=filter, properties=properties)
+                **_build_query(
+                    filter=filter or id_filter, properties=properties, limits=limits
+                )
             ),
         )
 
     async def get_movies(
-        self, properties: Optional[List[str]] = None
+        self,
+        properties: Optional[List[str]] = None,
+        *,
+        filter: Optional[Dict[str, Any]] = None,
+        limits: Optional[Dict[str, int]] = None,
     ) -> Dict[str, Any]:
         """Get movies list."""
         return cast(
             Dict[str, Any],
             await self._server.VideoLibrary.GetMovies(
-                **_build_query(properties=properties)
+                **_build_query(properties=properties, filter=filter, limits=limits)
             ),
         )
 
@@ -838,10 +868,17 @@ class Kodi:
         tv_show_id: Optional[int],
         season_id: Optional[int],
         properties: Optional[List[str]] = None,
+        *,
+        filter: Optional[Dict[str, Any]] = None,
+        limits: Optional[Dict[str, int]] = None,
     ) -> Dict[str, Any]:
         """Get episodes list."""
         params = _build_query(
-            tvshowid=tv_show_id, season=season_id, properties=properties
+            tvshowid=tv_show_id,
+            season=season_id,
+            properties=properties,
+            filter=filter,
+            limits=limits,
         )
         if type(season_id) is int and season_id == 0:
             params["season"] = 0
@@ -851,13 +888,17 @@ class Kodi:
         )
 
     async def get_tv_shows(
-        self, properties: Optional[List[str]] = None
+        self,
+        properties: Optional[List[str]] = None,
+        *,
+        filter: Optional[Dict[str, Any]] = None,
+        limits: Optional[Dict[str, int]] = None,
     ) -> Dict[str, Any]:
         """Get tv shows list."""
         return cast(
             Dict[str, Any],
             await self._server.VideoLibrary.GetTVShows(
-                **_build_query(properties=properties)
+                **_build_query(properties=properties, filter=filter, limits=limits)
             ),
         )
 

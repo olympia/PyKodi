@@ -1,24 +1,39 @@
 """Tests for the JSON-RPC parameters built by the library getters."""
 
 import asyncio
+import json
 from types import SimpleNamespace
-from typing import Any, Dict, List
+from typing import Any, Awaitable, Callable, Dict, List, Tuple
 
+import aiohttp
+from aiohttp import web
 import pytest
 
-from pykodi import Kodi
+from pykodi import Kodi, get_kodi_connection
+
+Call = Tuple[str, Dict[str, Any]]
 
 
-def recording_kodi() -> "tuple[Kodi, List[Dict[str, Any]]]":
-    calls: List[Dict[str, Any]] = []
+def recording_kodi() -> Tuple[Kodi, List[Call]]:
+    calls: List[Call] = []
 
-    async def record(**params: Any) -> Dict[str, Any]:
-        calls.append(params)
-        return {}
+    def recorder(name: str) -> Callable[..., Awaitable[Dict[str, Any]]]:
+        async def record(**params: Any) -> Dict[str, Any]:
+            calls.append((name, params))
+            return {}
+
+        return record
 
     server = SimpleNamespace(
-        AudioLibrary=SimpleNamespace(GetAlbums=record, GetSongs=record),
-        VideoLibrary=SimpleNamespace(GetEpisodes=record),
+        **{
+            namespace: SimpleNamespace(
+                **{method: recorder(f"{namespace}.{method}") for method in methods}
+            )
+            for namespace, methods in (
+                ("AudioLibrary", ("GetAlbums", "GetArtists", "GetSongs")),
+                ("VideoLibrary", ("GetEpisodes", "GetMovies", "GetTVShows")),
+            )
+        }
     )
     return Kodi(SimpleNamespace(server=server)), calls
 
@@ -28,7 +43,7 @@ def test_get_episodes_sends_season_zero() -> None:
 
     asyncio.run(kodi.get_episodes(tv_show_id=1, season_id=0))
 
-    assert calls == [{"tvshowid": 1, "season": 0}]
+    assert calls == [("VideoLibrary.GetEpisodes", {"tvshowid": 1, "season": 0})]
 
 
 def test_get_episodes_keeps_season_zero_but_omits_other_falsey_params() -> None:
@@ -36,7 +51,7 @@ def test_get_episodes_keeps_season_zero_but_omits_other_falsey_params() -> None:
 
     asyncio.run(kodi.get_episodes(tv_show_id=0, season_id=0, properties=[]))
 
-    assert calls == [{"season": 0}]
+    assert calls == [("VideoLibrary.GetEpisodes", {"season": 0})]
 
 
 def test_get_episodes_does_not_treat_false_as_season_zero() -> None:
@@ -44,13 +59,185 @@ def test_get_episodes_does_not_treat_false_as_season_zero() -> None:
 
     asyncio.run(kodi.get_episodes(tv_show_id=1, season_id=False, properties=[]))
 
-    assert calls == [{"tvshowid": 1}]
+    assert calls == [("VideoLibrary.GetEpisodes", {"tvshowid": 1})]
+
+
+LIBRARY_QUERIES = [
+    pytest.param("get_albums", {}, 3, "AudioLibrary.GetAlbums", "album", id="albums"),
+    pytest.param(
+        "get_artists", {}, 1, "AudioLibrary.GetArtists", "artist", id="artists"
+    ),
+    pytest.param("get_songs", {}, 3, "AudioLibrary.GetSongs", "title", id="songs"),
+    pytest.param("get_movies", {}, 1, "VideoLibrary.GetMovies", "title", id="movies"),
+    pytest.param(
+        "get_tv_shows", {}, 1, "VideoLibrary.GetTVShows", "title", id="tv_shows"
+    ),
+    pytest.param(
+        "get_episodes",
+        {"tv_show_id": None, "season_id": None},
+        3,
+        "VideoLibrary.GetEpisodes",
+        "title",
+        id="episodes",
+    ),
+]
+QUERY_FIELDS = ("method", "arguments", "positional", "kodi_method", "field")
+FIRST_20 = {"start": 0, "end": 20}
+TITLE_RULE = {"field": "title", "operator": "contains", "value": "Example"}
+
+
+def name_rule(field: str) -> Dict[str, str]:
+    """Return a rule that searches the name field of a library item."""
+    return {"field": field, "operator": "contains", "value": "Example"}
+
+
+@pytest.mark.parametrize(QUERY_FIELDS, LIBRARY_QUERIES)
+def test_unfiltered_library_query_omits_filter(
+    method: str,
+    arguments: Dict[str, Any],
+    positional: int,
+    kodi_method: str,
+    field: str,
+) -> None:
+    kodi, calls = recording_kodi()
+
+    asyncio.run(getattr(kodi, method)(**arguments))
+
+    assert calls == [(kodi_method, {})]
+
+
+@pytest.mark.parametrize(QUERY_FIELDS, LIBRARY_QUERIES)
+@pytest.mark.parametrize(
+    "parameters",
+    [("properties", "filter", "limits"), ("filter",), ("limits",)],
+    ids=["filter_and_limits", "filter", "limits"],
+)
+def test_library_query_sends_filter_and_limits(
+    method: str,
+    arguments: Dict[str, Any],
+    positional: int,
+    kodi_method: str,
+    field: str,
+    parameters: Tuple[str, ...],
+) -> None:
+    kodi, calls = recording_kodi()
+    values = {
+        "properties": ["thumbnail"],
+        "filter": name_rule(field),
+        "limits": FIRST_20,
+    }
+    given = {name: values[name] for name in parameters}
+
+    asyncio.run(getattr(kodi, method)(**arguments, **given))
+
+    assert calls == [(kodi_method, given)]
+
+
+@pytest.mark.parametrize(QUERY_FIELDS, LIBRARY_QUERIES)
+def test_filter_is_keyword_only(
+    method: str,
+    arguments: Dict[str, Any],
+    positional: int,
+    kodi_method: str,
+    field: str,
+) -> None:
+    kodi, calls = recording_kodi()
+
+    with pytest.raises(TypeError):
+        getattr(kodi, method)(*[None] * positional, name_rule(field))
+
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    ("method", "library_id", "kodi_method", "id_filter"),
+    [
+        pytest.param(
+            "get_albums",
+            {"artist_id": 2},
+            "AudioLibrary.GetAlbums",
+            {"artistid": 2},
+            id="albums_artist",
+        ),
+        pytest.param(
+            "get_songs",
+            {"artist_id": 2},
+            "AudioLibrary.GetSongs",
+            {"artistid": 2},
+            id="songs_artist",
+        ),
+        pytest.param(
+            "get_songs",
+            {"album_id": 3},
+            "AudioLibrary.GetSongs",
+            {"albumid": 3},
+            id="songs_album",
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    "extra", [{}, {"filter": {}}], ids=["no_filter", "empty_filter"]
+)
+def test_library_id_is_sent_as_filter(
+    method: str,
+    library_id: Dict[str, int],
+    kodi_method: str,
+    id_filter: Dict[str, int],
+    extra: Dict[str, Any],
+) -> None:
+    kodi, calls = recording_kodi()
+
+    asyncio.run(getattr(kodi, method)(**library_id, **extra, limits=FIRST_20))
+
+    assert calls == [(kodi_method, {"filter": id_filter, "limits": FIRST_20})]
 
 
 @pytest.mark.parametrize("method", ["get_albums", "get_songs"])
-def test_unfiltered_library_query_omits_filter(method: str) -> None:
+@pytest.mark.parametrize(
+    "library_id", [{"artist_id": 2}, {"album_id": 3}], ids=["artist", "album"]
+)
+def test_filter_with_a_library_id_is_rejected(
+    method: str, library_id: Dict[str, int]
+) -> None:
     kodi, calls = recording_kodi()
 
-    asyncio.run(getattr(kodi, method)())
+    with pytest.raises(ValueError):
+        asyncio.run(getattr(kodi, method)(**library_id, filter=TITLE_RULE))
 
-    assert calls == [{}]
+    assert calls == []
+
+
+def test_filter_and_limits_reach_kodi() -> None:
+    async def run() -> Dict[str, Any]:
+        async def jsonrpc(request: web.Request) -> web.WebSocketResponse:
+            websocket = web.WebSocketResponse()
+            await websocket.prepare(request)
+            async for message in websocket:
+                call = json.loads(message.data)
+                await websocket.send_json(
+                    {"jsonrpc": "2.0", "id": call["id"], "result": call["params"]}
+                )
+            return websocket
+
+        app = web.Application()
+        app.router.add_get("/jsonrpc", jsonrpc)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        await web.TCPSite(runner, "127.0.0.1", 0).start()
+        port = runner.addresses[0][1]
+        try:
+            async with aiohttp.ClientSession() as session:
+                connection = get_kodi_connection(
+                    "127.0.0.1", 8080, port, None, None, timeout=5, session=session
+                )
+                await connection.connect()
+                try:
+                    return await Kodi(connection).get_movies(
+                        filter=TITLE_RULE, limits=FIRST_20
+                    )
+                finally:
+                    await connection.close()
+        finally:
+            await runner.cleanup()
+
+    assert asyncio.run(run()) == {"filter": TITLE_RULE, "limits": FIRST_20}

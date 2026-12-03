@@ -27,6 +27,11 @@ async def close_now(websocket: web.WebSocketResponse) -> None:
     await websocket.close()
 
 
+async def close_on_request(websocket: web.WebSocketResponse) -> None:
+    await websocket.receive()
+    await websocket.close()
+
+
 async def send_invalid_json(websocket: web.WebSocketResponse) -> None:
     await websocket.send_str("not json")
     await keep_open(websocket)
@@ -536,5 +541,21 @@ def test_ping_on_a_lost_connection() -> None:
         assert isinstance(error.value.__cause__, jsonrpc_base.TransportError)
         for login in ("secret", base64.b64encode(b"kodi:secret").decode("ascii")):
             assert login not in repr(error.value)
+
+    asyncio.run(run())
+
+
+def test_ping_ends_when_kodi_closes_without_a_reply() -> None:
+    async def run() -> None:
+        runner = await start_kodi([close_on_request])
+        try:
+            async with aiohttp.ClientSession() as session:
+                connection = connect_to(runner, session, timeout=None)
+                await connection.connect()
+                with pytest.raises(CannotConnectError):
+                    await asyncio.wait_for(Kodi(connection).ping(), 5)
+                await connection.close()
+        finally:
+            await runner.cleanup()
 
     asyncio.run(run())

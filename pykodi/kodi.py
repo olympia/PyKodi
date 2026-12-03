@@ -753,16 +753,17 @@ class Kodi:
     ) -> Dict[str, Any]:
         """Get albums list.
 
-        Kodi takes one filter, so filter cannot be combined with artist_id or
-        album_id.
+        Kodi has no album ID filter for albums, get_album_details() gets one
+        album. Kodi takes one filter, so a non-empty filter cannot be combined
+        with artist_id.
         """
+        if album_id:
+            raise ValueError("Albums cannot be listed by album_id")
         id_filter: Dict[str, int] = {}
         if artist_id:
             id_filter["artistid"] = artist_id
-        if album_id:
-            id_filter["albumid"] = album_id
         if filter and id_filter:
-            raise ValueError("filter cannot be combined with artist_id or album_id")
+            raise ValueError("filter cannot be combined with artist_id")
 
         return cast(
             Dict[str, Any],
@@ -795,16 +796,16 @@ class Kodi:
     ) -> Dict[str, Any]:
         """Get songs list.
 
-        Kodi takes one filter, so filter cannot be combined with artist_id or
-        album_id.
+        Kodi takes one filter, so only one of artist_id, album_id and a
+        non-empty filter can be given.
         """
         id_filter: Dict[str, int] = {}
         if artist_id:
             id_filter["artistid"] = artist_id
         if album_id:
             id_filter["albumid"] = album_id
-        if filter and id_filter:
-            raise ValueError("filter cannot be combined with artist_id or album_id")
+        if len(id_filter) + bool(filter) > 1:
+            raise ValueError("artist_id, album_id and filter cannot be combined")
 
         return cast(
             Dict[str, Any],

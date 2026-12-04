@@ -3,7 +3,7 @@
 import asyncio
 import json
 from types import SimpleNamespace
-from typing import Any, Awaitable, Callable, Dict, List, Tuple
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 import aiohttp
 from aiohttp import web
@@ -14,13 +14,15 @@ from pykodi import Kodi, get_kodi_connection
 Call = Tuple[str, Dict[str, Any]]
 
 
-def recording_kodi() -> Tuple[Kodi, List[Call]]:
+def recording_kodi(
+    replies: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> Tuple[Kodi, List[Call]]:
     calls: List[Call] = []
 
     def recorder(name: str) -> Callable[..., Awaitable[Dict[str, Any]]]:
         async def record(**params: Any) -> Dict[str, Any]:
             calls.append((name, params))
-            return {}
+            return (replies or {}).get(name, {})
 
         return record
 
@@ -32,6 +34,7 @@ def recording_kodi() -> Tuple[Kodi, List[Call]]:
             for namespace, methods in (
                 ("AudioLibrary", ("GetAlbums", "GetArtists", "GetSongs")),
                 ("VideoLibrary", ("GetEpisodes", "GetMovies", "GetTVShows")),
+                ("PVR", ("GetChannelDetails",)),
             )
         }
     )
@@ -284,3 +287,29 @@ def test_album_id_zero_is_not_rejected() -> None:
     asyncio.run(kodi.get_albums(None, 0))
 
     assert calls == [("AudioLibrary.GetAlbums", {})]
+
+
+@pytest.mark.parametrize(
+    ("channel_id", "arguments", "sent"),
+    [
+        pytest.param(
+            5,
+            {"properties": ["channel", "icon"]},
+            {"channelid": 5, "properties": ["channel", "icon"]},
+            id="properties",
+        ),
+        pytest.param(7, {}, {"channelid": 7}, id="no_properties"),
+        pytest.param(7, {"properties": None}, {"channelid": 7}, id="none"),
+        pytest.param(7, {"properties": []}, {"channelid": 7}, id="empty"),
+    ],
+)
+def test_get_channel_details(
+    channel_id: int, arguments: Dict[str, Any], sent: Dict[str, Any]
+) -> None:
+    reply = {"channeldetails": {"channelid": channel_id, "label": f"Ch {channel_id}"}}
+    kodi, calls = recording_kodi({"PVR.GetChannelDetails": reply})
+
+    result = asyncio.run(kodi.get_channel_details(channel_id, **arguments))
+
+    assert result == reply
+    assert calls == [("PVR.GetChannelDetails", sent)]

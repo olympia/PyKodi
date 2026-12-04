@@ -17,7 +17,9 @@ class KodiFailure(Exception):
 
 
 def recording_kodi(
-    players: List[Dict[str, Any]], fail_at: Optional[int] = None
+    players: List[Dict[str, Any]],
+    fail_at: Optional[int] = None,
+    canseek: bool = True,
 ) -> Tuple[Kodi, List[Call]]:
     calls: List[Call] = []
 
@@ -32,6 +34,7 @@ def recording_kodi(
 
     player = SimpleNamespace(
         GetActivePlayers=recorder("GetActivePlayers", players),
+        GetProperties=recorder("GetProperties", {"canseek": canseek}),
         **{
             method: recorder(method) for method in ("GoTo", "PlayPause", "Seek", "Stop")
         },
@@ -49,7 +52,11 @@ PLAYER_COMMANDS = [
     (
         "previous_track",
         (),
-        [("Seek", ({"percentage": 0},)), ("GoTo", ("previous",))],
+        [
+            ("GetProperties", (["canseek"],)),
+            ("Seek", ({"percentage": 0},)),
+            ("GoTo", ("previous",)),
+        ],
     ),
     (
         "media_seek",
@@ -137,3 +144,22 @@ def test_request_error_is_raised(
         asyncio.run(getattr(kodi, method)(*arguments))
 
     assert calls == sent_to(2, sent)[: fail_at + 1]
+
+
+@pytest.mark.parametrize(
+    "player",
+    [
+        pytest.param({"playerid": 1, "type": "video"}, id="live_video"),
+        pytest.param({"playerid": 2, "type": "picture"}, id="slideshow"),
+    ],
+)
+def test_previous_track_does_not_seek_when_kodi_cannot(
+    player: Dict[str, Any],
+) -> None:
+    kodi, calls = recording_kodi([player], canseek=False)
+
+    assert asyncio.run(kodi.previous_track()) is True
+    assert calls == sent_to(
+        player["playerid"],
+        [("GetProperties", (["canseek"],)), ("GoTo", ("previous",))],
+    )

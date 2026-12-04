@@ -151,6 +151,7 @@ def test_request_error_is_raised(
     [
         pytest.param({"playerid": 1, "type": "video"}, id="live_video"),
         pytest.param({"playerid": 2, "type": "picture"}, id="slideshow"),
+        pytest.param({"playerid": 0, "type": "audio"}, id="radio_stream"),
     ],
 )
 def test_previous_track_does_not_seek_when_kodi_cannot(
@@ -171,6 +172,7 @@ def test_previous_track_does_not_seek_when_kodi_cannot(
         pytest.param(0, (0, 0, 0, 0), id="zero"),
         pytest.param(61, (0, 1, 1, 0), id="whole_seconds"),
         pytest.param(1.001, (0, 0, 1, 1), id="one_millisecond"),
+        pytest.param(1.0001, (0, 0, 1, 0), id="rounds_down"),
         pytest.param(59.9996, (0, 1, 0, 0), id="rounds_to_a_minute"),
         pytest.param(7322.25, (2, 2, 2, 250), id="hours"),
     ],
@@ -191,6 +193,7 @@ def test_media_seek_time(position: float, time: Tuple[int, int, int, int]) -> No
         pytest.param(-1.0, id="negative"),
         pytest.param(-0.0001, id="just_below_zero"),
         pytest.param(float("inf"), id="infinite"),
+        pytest.param(1e306, id="too_large"),
         pytest.param(float("nan"), id="nan"),
     ],
 )

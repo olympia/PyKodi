@@ -673,7 +673,7 @@ class Kodi:
         players = await self.get_players()
         if not players:
             return False
-        if not math.isfinite(position) or position < 0:
+        if not math.isfinite(position * 1000) or position < 0:
             raise ValueError(f"Invalid position: {position}")
 
         seconds, milliseconds = divmod(round(position * 1000), 1000)

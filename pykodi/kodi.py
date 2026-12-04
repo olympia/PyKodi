@@ -594,55 +594,80 @@ class Kodi:
         """Send (un)mute command."""
         await self._server.Application.SetMute(mute)
 
-    async def _set_play_state(self, state: Union[bool, str]) -> None:
+    async def _set_play_state(self, state: Union[bool, str]) -> bool:
         players = await self.get_players()
+        if not players:
+            return False
+        await self._server.Player.PlayPause(players[0]["playerid"], state)
+        return True
 
-        if players:
-            await self._server.Player.PlayPause(players[0]["playerid"], state)
+    async def play_pause(self) -> bool:
+        """Send toggle command.
 
-    async def play_pause(self) -> None:
-        """Send toggle command command."""
-        await self._set_play_state("toggle")
+        Return False if no player is active.
+        """
+        return await self._set_play_state("toggle")
 
-    async def play(self) -> None:
-        """Send play command."""
-        await self._set_play_state(True)
+    async def play(self) -> bool:
+        """Send play command.
 
-    async def pause(self) -> None:
-        """Send pause command."""
-        await self._set_play_state(False)
+        Return False if no player is active.
+        """
+        return await self._set_play_state(True)
 
-    async def stop(self) -> None:
-        """Send stop command."""
+    async def pause(self) -> bool:
+        """Send pause command.
+
+        Return False if no player is active.
+        """
+        return await self._set_play_state(False)
+
+    async def stop(self) -> bool:
+        """Send stop command.
+
+        Return False if no player is active.
+        """
         players = await self.get_players()
+        if not players:
+            return False
+        await self._server.Player.Stop(players[0]["playerid"])
+        return True
 
-        if players:
-            await self._server.Player.Stop(players[0]["playerid"])
-
-    async def _goto(self, direction: str) -> None:
+    async def _goto(self, direction: str) -> bool:
         players = await self.get_players()
+        if not players:
+            return False
 
-        if players:
-            if direction == "previous":
-                # First seek to position 0. Kodi goes to the beginning of the
-                # current track if the current track is not at the beginning.
-                await self._server.Player.Seek(
-                    players[0]["playerid"], {"percentage": 0}
-                )
+        if direction == "previous":
+            # First seek to position 0. Kodi goes to the beginning of the
+            # current track if the current track is not at the beginning.
+            await self._server.Player.Seek(players[0]["playerid"], {"percentage": 0})
 
-            await self._server.Player.GoTo(players[0]["playerid"], direction)
+        await self._server.Player.GoTo(players[0]["playerid"], direction)
+        return True
 
-    async def next_track(self) -> None:
-        """Send next track command."""
-        await self._goto("next")
+    async def next_track(self) -> bool:
+        """Send next track command.
 
-    async def previous_track(self) -> None:
-        """Send previous track command."""
-        await self._goto("previous")
+        Return False if no player is active.
+        """
+        return await self._goto("next")
 
-    async def media_seek(self, position: float) -> None:
-        """Send seek command."""
+    async def previous_track(self) -> bool:
+        """Send previous track command.
+
+        Return False if no player is active.
+        """
+        return await self._goto("previous")
+
+    async def media_seek(self, position: float) -> bool:
+        """Send seek command.
+
+        Return False if no player is active.
+        """
         players = await self.get_players()
+        if not players:
+            return False
 
         time = {"milliseconds": int((position % 1) * 1000)}
 
@@ -656,8 +681,8 @@ class Kodi:
 
         time["hours"] = int(position)
 
-        if players:
-            await self._server.Player.Seek(players[0]["playerid"], {"time": time})
+        await self._server.Player.Seek(players[0]["playerid"], {"time": time})
+        return True
 
     async def play_item(self, item: Dict[str, Any]) -> None:
         await self._server.Player.Open(**{"item": item})
@@ -681,7 +706,7 @@ class Kodi:
     async def set_shuffle(self, shuffle: Union[bool, str]) -> bool:
         """Set shuffle mode, for the first player.
 
-        Return False without a request when no player is active.
+        Return False if no player is active.
         """
         players = await self.get_players()
         if not players:

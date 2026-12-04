@@ -638,12 +638,15 @@ class Kodi:
         if not players:
             return False
 
+        player_id = players[0]["playerid"]
         if direction == "previous":
-            # First seek to position 0. Kodi goes to the beginning of the
-            # current track if the current track is not at the beginning.
-            await self._server.Player.Seek(players[0]["playerid"], {"percentage": 0})
+            # Kodi goes to the start of a seekable item that played past a
+            # threshold, seek to it first so that previous changes the item.
+            seekable = await self._server.Player.GetProperties(player_id, ["canseek"])
+            if seekable.get("canseek"):
+                await self._server.Player.Seek(player_id, {"percentage": 0})
 
-        await self._server.Player.GoTo(players[0]["playerid"], direction)
+        await self._server.Player.GoTo(player_id, direction)
         return True
 
     async def next_track(self) -> bool:

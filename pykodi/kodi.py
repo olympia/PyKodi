@@ -722,8 +722,14 @@ class Kodi:
             raise ValueError(f"Invalid method: {method}")
         return await getattr(self._server, method)(**kwargs)
 
+    async def add_to_playlist(
+        self, playlist_id: int, item: Union[Dict[str, Any], List[Dict[str, Any]]]
+    ) -> None:
+        """Add to a playlist, item is one Playlist.Item or a list of them."""
+        await self._server.Playlist.Add(**{"playlistid": playlist_id, "item": item})
+
     async def _add_item_to_playlist(self, item: Dict[str, Any]) -> None:
-        await self._server.Playlist.Add(**{"playlistid": 0, "item": item})
+        await self.add_to_playlist(0, item)
 
     async def add_song_to_playlist(self, song_id: int) -> None:
         """Add song to default playlist (i.e. playlistid=0)."""
@@ -737,9 +743,9 @@ class Kodi:
         """Add album to default playlist (i.e. playlistid=0)."""
         await self._add_item_to_playlist({"artistid": artist_id})
 
-    async def clear_playlist(self) -> None:
-        """Clear default playlist (i.e. playlistid=0)."""
-        await self._server.Playlist.Clear(**{"playlistid": 0})
+    async def clear_playlist(self, playlist_id: int = 0) -> None:
+        """Clear a playlist, by default the music playlist (0)."""
+        await self._server.Playlist.Clear(**{"playlistid": playlist_id})
 
     async def get_artists(
         self,

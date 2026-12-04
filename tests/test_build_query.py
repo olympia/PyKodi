@@ -7,6 +7,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 import aiohttp
 from aiohttp import web
+import jsonrpc_base
 import pytest
 
 from pykodi import Kodi, get_kodi_connection
@@ -16,12 +17,15 @@ Call = Tuple[str, Dict[str, Any]]
 
 def recording_kodi(
     replies: Optional[Dict[str, Dict[str, Any]]] = None,
+    errors: Optional[Dict[str, Exception]] = None,
 ) -> Tuple[Kodi, List[Call]]:
     calls: List[Call] = []
 
     def recorder(name: str) -> Callable[..., Awaitable[Dict[str, Any]]]:
         async def record(**params: Any) -> Dict[str, Any]:
             calls.append((name, params))
+            if name in (errors or {}):
+                raise (errors or {})[name]
             return (replies or {}).get(name, {})
 
         return record
@@ -35,6 +39,7 @@ def recording_kodi(
                 ("AudioLibrary", ("GetAlbums", "GetArtists", "GetSongs")),
                 ("VideoLibrary", ("GetEpisodes", "GetMovies", "GetTVShows")),
                 ("PVR", ("GetChannelDetails",)),
+                ("Playlist", ("Add", "Clear")),
             )
         }
     )
@@ -313,3 +318,98 @@ def test_get_channel_details(
 
     assert result == reply
     assert calls == [("PVR.GetChannelDetails", sent)]
+
+
+# The false recursive must reach Kodi as given.
+DIRECTORY_ITEM = {"directory": "/video", "recursive": False, "media": "video"}
+
+
+@pytest.mark.parametrize(
+    ("method", "arguments", "sent"),
+    [
+        pytest.param(
+            "clear_playlist", (), ("Playlist.Clear", {"playlistid": 0}), id="clear"
+        ),
+        pytest.param(
+            "clear_playlist",
+            (1,),
+            ("Playlist.Clear", {"playlistid": 1}),
+            id="clear_video",
+        ),
+        pytest.param(
+            "clear_playlist",
+            (2,),
+            ("Playlist.Clear", {"playlistid": 2}),
+            id="clear_picture",
+        ),
+        pytest.param(
+            "add_to_playlist",
+            (1, {"episodeid": 3}),
+            ("Playlist.Add", {"playlistid": 1, "item": {"episodeid": 3}}),
+            id="add_one",
+        ),
+        pytest.param(
+            "add_to_playlist",
+            (1, DIRECTORY_ITEM),
+            ("Playlist.Add", {"playlistid": 1, "item": DIRECTORY_ITEM}),
+            id="add_directory",
+        ),
+        pytest.param(
+            "add_to_playlist",
+            (2, [{"episodeid": 3}, DIRECTORY_ITEM]),
+            (
+                "Playlist.Add",
+                {"playlistid": 2, "item": [{"episodeid": 3}, DIRECTORY_ITEM]},
+            ),
+            id="add_list",
+        ),
+        pytest.param(
+            "add_song_to_playlist",
+            (5,),
+            ("Playlist.Add", {"playlistid": 0, "item": {"songid": 5}}),
+            id="add_song",
+        ),
+        pytest.param(
+            "add_album_to_playlist",
+            (6,),
+            ("Playlist.Add", {"playlistid": 0, "item": {"albumid": 6}}),
+            id="add_album",
+        ),
+        pytest.param(
+            "add_artist_to_playlist",
+            (7,),
+            ("Playlist.Add", {"playlistid": 0, "item": {"artistid": 7}}),
+            id="add_artist",
+        ),
+    ],
+)
+def test_playlist_requests(method: str, arguments: Tuple[Any, ...], sent: Call) -> None:
+    kodi, calls = recording_kodi()
+
+    asyncio.run(getattr(kodi, method)(*arguments))
+
+    assert calls == [sent]
+
+
+@pytest.mark.parametrize(
+    ("method", "arguments", "kodi_method"),
+    [
+        pytest.param(
+            "add_to_playlist", (3, {"episodeid": 3}), "Playlist.Add", id="add"
+        ),
+        pytest.param("clear_playlist", (3,), "Playlist.Clear", id="clear"),
+    ],
+)
+def test_playlist_error_is_raised(
+    method: str, arguments: Tuple[Any, ...], kodi_method: str
+) -> None:
+    error = jsonrpc_base.ProtocolError(
+        -32602, "Invalid params.", {"code": -32602, "message": "Invalid params."}
+    )
+    kodi, calls = recording_kodi(errors={kodi_method: error})
+
+    with pytest.raises(jsonrpc_base.ProtocolError) as raised:
+        asyncio.run(getattr(kodi, method)(*arguments))
+
+    assert raised.value is error
+    assert [name for name, _ in calls] == [kodi_method]

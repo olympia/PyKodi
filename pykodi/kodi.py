@@ -7,6 +7,7 @@ import base64
 import functools
 import inspect
 import logging
+import math
 from typing import Any, Callable, Dict, List, Optional, Set, Union, cast
 import jsonrpc_base
 import jsonrpc_async
@@ -666,23 +667,24 @@ class Kodi:
     async def media_seek(self, position: float) -> bool:
         """Send seek command.
 
-        Return False if no player is active.
+        Return False if no player is active. Raise ValueError for a negative
+        or not finite position.
         """
         players = await self.get_players()
         if not players:
             return False
+        if not math.isfinite(position) or position < 0:
+            raise ValueError(f"Invalid position: {position}")
 
-        time = {"milliseconds": int((position % 1) * 1000)}
-
-        position = int(position)
-
-        time["seconds"] = int(position % 60)
-        position /= 60
-
-        time["minutes"] = int(position % 60)
-        position /= 60
-
-        time["hours"] = int(position)
+        seconds, milliseconds = divmod(round(position * 1000), 1000)
+        minutes, seconds = divmod(seconds, 60)
+        hours, minutes = divmod(minutes, 60)
+        time = {
+            "hours": hours,
+            "minutes": minutes,
+            "seconds": seconds,
+            "milliseconds": milliseconds,
+        }
 
         await self._server.Player.Seek(players[0]["playerid"], {"time": time})
         return True

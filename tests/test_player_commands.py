@@ -163,3 +163,52 @@ def test_previous_track_does_not_seek_when_kodi_cannot(
         player["playerid"],
         [("GetProperties", (["canseek"],)), ("GoTo", ("previous",))],
     )
+
+
+@pytest.mark.parametrize(
+    ("position", "time"),
+    [
+        pytest.param(0, (0, 0, 0, 0), id="zero"),
+        pytest.param(61, (0, 1, 1, 0), id="whole_seconds"),
+        pytest.param(1.001, (0, 0, 1, 1), id="one_millisecond"),
+        pytest.param(59.9996, (0, 1, 0, 0), id="rounds_to_a_minute"),
+        pytest.param(7322.25, (2, 2, 2, 250), id="hours"),
+    ],
+)
+def test_media_seek_time(position: float, time: Tuple[int, int, int, int]) -> None:
+    kodi, calls = recording_kodi([{"playerid": 2, "type": "video"}])
+    value = {"time": dict(zip(("hours", "minutes", "seconds", "milliseconds"), time))}
+    expected = sent_to(2, [("Seek", (value,))])
+
+    assert asyncio.run(kodi.media_seek(position)) is True
+    assert calls == expected
+    assert json.dumps(calls, sort_keys=True) == json.dumps(expected, sort_keys=True)
+
+
+@pytest.mark.parametrize(
+    "position",
+    [
+        pytest.param(-1.0, id="negative"),
+        pytest.param(-0.0001, id="just_below_zero"),
+        pytest.param(float("inf"), id="infinite"),
+        pytest.param(float("nan"), id="nan"),
+    ],
+)
+def test_media_seek_rejects_an_invalid_position(position: float) -> None:
+    kodi, calls = recording_kodi([{"playerid": 2, "type": "video"}])
+
+    with pytest.raises(ValueError):
+        asyncio.run(kodi.media_seek(position))
+
+    assert calls == [("GetActivePlayers", ())]
+
+
+@pytest.mark.parametrize(
+    "position",
+    [pytest.param(-1.0, id="negative"), pytest.param(float("inf"), id="inf")],
+)
+def test_media_seek_without_player_ignores_the_position(position: float) -> None:
+    kodi, calls = recording_kodi([])
+
+    assert asyncio.run(kodi.media_seek(position)) is False
+    assert calls == [("GetActivePlayers", ())]

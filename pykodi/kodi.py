@@ -950,6 +950,16 @@ class Kodi:
             ),
         )
 
+    async def get_channel_details(
+        self, channel_id: int, properties: Optional[List[str]] = None
+    ) -> Dict[str, Any]:
+        return cast(
+            Dict[str, Any],
+            await self._server.PVR.GetChannelDetails(
+                **_build_query(channelid=channel_id, properties=properties)
+            ),
+        )
+
     async def get_players(self) -> List[Dict[str, Any]]:
         """Return the active player objects."""
         return cast(List[Dict[str, Any]], await self._server.Player.GetActivePlayers())

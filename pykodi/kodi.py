@@ -909,7 +909,11 @@ class Kodi:
         filter: Optional[Dict[str, Any]] = None,
         limits: Optional[Dict[str, int]] = None,
     ) -> Dict[str, Any]:
-        """Get episodes list."""
+        """Get episodes list.
+
+        Without tv_show_id Kodi rejects a season above 0 and the genre,
+        genreid and actor filters.
+        """
         params = _build_query(
             tvshowid=tv_show_id,
             season=season_id,

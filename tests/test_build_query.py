@@ -95,7 +95,6 @@ TITLE_RULE = {"field": "title", "operator": "contains", "value": "Example"}
 
 
 def name_rule(field: str) -> Dict[str, str]:
-    """Return a rule that searches the name field of a library item."""
     return {"field": field, "operator": "contains", "value": "Example"}
 
 
@@ -107,10 +106,12 @@ def test_unfiltered_library_query_omits_filter(
     kodi_method: str,
     field: str,
 ) -> None:
-    kodi, calls = recording_kodi()
+    reply = {"limits": {"start": 0, "end": 1, "total": 1}, "from": kodi_method}
+    kodi, calls = recording_kodi({kodi_method: reply})
 
-    asyncio.run(getattr(kodi, method)(**arguments))
+    result = asyncio.run(getattr(kodi, method)(**arguments))
 
+    assert result == reply
     assert calls == [(kodi_method, {})]
 
 
@@ -389,6 +390,8 @@ def test_playlist_requests(method: str, arguments: Tuple[Any, ...], sent: Call) 
     asyncio.run(getattr(kodi, method)(*arguments))
 
     assert calls == [sent]
+    # Kodi gets JSON, where false and 0 differ.
+    assert json.dumps(calls, sort_keys=True) == json.dumps([sent], sort_keys=True)
 
 
 @pytest.mark.parametrize(

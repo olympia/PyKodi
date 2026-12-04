@@ -13,7 +13,7 @@ Call = Tuple[str, Tuple[Any, ...]]
 
 
 class KodiFailure(Exception):
-    """Raised by the recorder for the request that fails."""
+    pass
 
 
 def recording_kodi(

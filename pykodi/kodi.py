@@ -852,6 +852,16 @@ class Kodi:
             ),
         )
 
+    async def get_song_details(
+        self, song_id: int, properties: Optional[List[str]] = None
+    ) -> Dict[str, Any]:
+        return cast(
+            Dict[str, Any],
+            await self._server.AudioLibrary.GetSongDetails(
+                **_build_query(songid=song_id, properties=properties)
+            ),
+        )
+
     async def get_movies(
         self,
         properties: Optional[List[str]] = None,
@@ -926,6 +936,16 @@ class Kodi:
 
         return cast(
             Dict[str, Any], await self._server.VideoLibrary.GetEpisodes(**params)
+        )
+
+    async def get_episode_details(
+        self, episode_id: int, properties: Optional[List[str]] = None
+    ) -> Dict[str, Any]:
+        return cast(
+            Dict[str, Any],
+            await self._server.VideoLibrary.GetEpisodeDetails(
+                **_build_query(episodeid=episode_id, properties=properties)
+            ),
         )
 
     async def get_tv_shows(

@@ -36,8 +36,14 @@ def recording_kodi(
                 **{method: recorder(f"{namespace}.{method}") for method in methods}
             )
             for namespace, methods in (
-                ("AudioLibrary", ("GetAlbums", "GetArtists", "GetSongs")),
-                ("VideoLibrary", ("GetEpisodes", "GetMovies", "GetTVShows")),
+                (
+                    "AudioLibrary",
+                    ("GetAlbums", "GetArtists", "GetSongs", "GetSongDetails"),
+                ),
+                (
+                    "VideoLibrary",
+                    ("GetEpisodes", "GetEpisodeDetails", "GetMovies", "GetTVShows"),
+                ),
                 ("PVR", ("GetChannelDetails",)),
                 ("Playlist", ("Add", "Clear")),
             )
@@ -319,6 +325,101 @@ def test_get_channel_details(
 
     assert result == reply
     assert calls == [("PVR.GetChannelDetails", sent)]
+
+
+@pytest.mark.parametrize(
+    ("getter", "id_argument", "method", "id_name", "details"),
+    [
+        pytest.param(
+            "get_episode_details",
+            "episode_id",
+            "VideoLibrary.GetEpisodeDetails",
+            "episodeid",
+            "episodedetails",
+            id="episode",
+        ),
+        pytest.param(
+            "get_song_details",
+            "song_id",
+            "AudioLibrary.GetSongDetails",
+            "songid",
+            "songdetails",
+            id="song",
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    ("arguments", "sent"),
+    [
+        pytest.param(
+            {"properties": ["title", "art"]},
+            {"properties": ["title", "art"]},
+            id="properties",
+        ),
+        pytest.param({}, {}, id="no_properties"),
+        pytest.param({"properties": None}, {}, id="none"),
+        pytest.param({"properties": []}, {}, id="empty"),
+    ],
+)
+def test_get_episode_and_song_details(
+    getter: str,
+    id_argument: str,
+    method: str,
+    id_name: str,
+    details: str,
+    arguments: Dict[str, Any],
+    sent: Dict[str, Any],
+) -> None:
+    kodi, calls = recording_kodi({method: {details: {id_name: 9, "label": "Example"}}})
+
+    result = asyncio.run(getattr(kodi, getter)(**{id_argument: 9}, **arguments))
+
+    assert result == {details: {id_name: 9, "label": "Example"}}
+    assert calls == [(method, {id_name: 9, **sent})]
+
+
+@pytest.mark.parametrize(
+    ("getter", "method"),
+    [
+        pytest.param(
+            "get_episode_details", "VideoLibrary.GetEpisodeDetails", id="episode"
+        ),
+        pytest.param("get_song_details", "AudioLibrary.GetSongDetails", id="song"),
+    ],
+)
+@pytest.mark.parametrize(
+    "error",
+    [
+        pytest.param(
+            jsonrpc_base.ProtocolError(
+                -32602,
+                "Invalid params.",
+                {
+                    "jsonrpc": "2.0",
+                    "error": {"code": -32602, "message": "Invalid params."},
+                    "id": 1,
+                },
+            ),
+            id="protocol",
+        ),
+        pytest.param(
+            jsonrpc_base.TransportError(
+                "Transport Error", None, aiohttp.ServerDisconnectedError()
+            ),
+            id="transport",
+        ),
+    ],
+)
+def test_episode_and_song_details_error_is_raised(
+    getter: str, method: str, error: Exception
+) -> None:
+    kodi, calls = recording_kodi(errors={method: error})
+
+    with pytest.raises(type(error)) as raised:
+        asyncio.run(getattr(kodi, getter)(9))
+
+    assert raised.value is error
+    assert [name for name, _ in calls] == [method]
 
 
 # The false recursive must reach Kodi as given.

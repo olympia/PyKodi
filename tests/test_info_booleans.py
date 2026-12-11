@@ -3,7 +3,7 @@
 import asyncio
 import json
 from types import SimpleNamespace
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import aiohttp
 from aiohttp import web
@@ -15,7 +15,20 @@ from pykodi import Kodi, get_kodi_connection
 BOOLEANS = ["System.ScreenSaverActive", "System.DPMSActive"]
 
 
-def test_get_infobooleans() -> None:
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        pytest.param(
+            {"System.ScreenSaverActive": True, "System.DPMSActive": False},
+            {"System.ScreenSaverActive": True, "System.DPMSActive": False},
+            id="values",
+        ),
+        pytest.param(None, {}, id="null"),
+    ],
+)
+def test_get_infobooleans(
+    reply: Optional[Dict[str, bool]], expected: Dict[str, bool]
+) -> None:
     requests: List[Dict[str, Any]] = []
 
     async def run() -> Dict[str, bool]:
@@ -26,14 +39,7 @@ def test_get_infobooleans() -> None:
                 call = json.loads(message.data)
                 requests.append(call)
                 await websocket.send_json(
-                    {
-                        "jsonrpc": "2.0",
-                        "id": call["id"],
-                        "result": {
-                            "System.ScreenSaverActive": True,
-                            "System.DPMSActive": False,
-                        },
-                    }
+                    {"jsonrpc": "2.0", "id": call["id"], "result": reply}
                 )
             return websocket
 
@@ -58,7 +64,7 @@ def test_get_infobooleans() -> None:
 
     result = asyncio.run(run())
 
-    assert result == {"System.ScreenSaverActive": True, "System.DPMSActive": False}
+    assert result == expected
     assert all(type(value) is bool for value in result.values())
     assert [(call["method"], call["params"]) for call in requests] == [
         (

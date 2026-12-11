@@ -579,6 +579,12 @@ class Kodi:
         )
         return cast(Dict[str, Any], info)
 
+    async def get_infobooleans(self, booleans: List[str]) -> Dict[str, bool]:
+        """Get the values of the given info booleans, keyed by the names asked."""
+        return cast(
+            Dict[str, bool], await self._server.XBMC.GetInfoBooleans(booleans=booleans)
+        )
+
     async def volume_up(self) -> None:
         """Send volume up command."""
         await self._server.Input.ExecuteAction("volumeup")

@@ -3,13 +3,14 @@
 import asyncio
 import json
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 
 from pykodi import Kodi
 
-Call = Tuple[str, Tuple[Any, ...]]
+Call = tuple[str, tuple[Any, ...]]
 
 
 class KodiFailure(Exception):
@@ -17,11 +18,11 @@ class KodiFailure(Exception):
 
 
 def recording_kodi(
-    players: List[Dict[str, Any]],
-    fail_at: Optional[int] = None,
+    players: list[dict[str, Any]],
+    fail_at: int | None = None,
     canseek: bool = True,
-) -> Tuple[Kodi, List[Call]]:
-    calls: List[Call] = []
+) -> tuple[Kodi, list[Call]]:
+    calls: list[Call] = []
 
     def recorder(name: str, result: Any = "OK") -> Callable[..., Any]:
         async def record(*args: Any) -> Any:
@@ -88,7 +89,7 @@ ACTIVE_PLAYERS = [
 ]
 
 
-def sent_to(player_id: int, sent: List[Call]) -> List[Call]:
+def sent_to(player_id: int, sent: list[Call]) -> list[Call]:
     return [("GetActivePlayers", ())] + [
         (name, (player_id,) + args) for name, args in sent
     ]
@@ -100,10 +101,10 @@ def sent_to(player_id: int, sent: List[Call]) -> List[Call]:
     [pytest.param(*command, id=command[0]) for command in PLAYER_COMMANDS],
 )
 def test_command_is_sent_to_the_first_player(
-    players: List[Dict[str, Any]],
+    players: list[dict[str, Any]],
     method: str,
-    arguments: Tuple[Any, ...],
-    sent: List[Call],
+    arguments: tuple[Any, ...],
+    sent: list[Call],
 ) -> None:
     kodi, calls = recording_kodi(players)
     expected = sent_to(players[0]["playerid"], sent)
@@ -119,7 +120,7 @@ def test_command_is_sent_to_the_first_player(
     [pytest.param(*command[:2], id=command[0]) for command in PLAYER_COMMANDS],
 )
 def test_no_command_without_active_player(
-    method: str, arguments: Tuple[Any, ...]
+    method: str, arguments: tuple[Any, ...]
 ) -> None:
     kodi, calls = recording_kodi([])
 
@@ -136,7 +137,7 @@ def test_no_command_without_active_player(
     ],
 )
 def test_request_error_is_raised(
-    method: str, arguments: Tuple[Any, ...], sent: List[Call], fail_at: int
+    method: str, arguments: tuple[Any, ...], sent: list[Call], fail_at: int
 ) -> None:
     kodi, calls = recording_kodi([{"playerid": 2, "type": "video"}], fail_at)
 
@@ -155,7 +156,7 @@ def test_request_error_is_raised(
     ],
 )
 def test_previous_track_does_not_seek_when_kodi_cannot(
-    player: Dict[str, Any],
+    player: dict[str, Any],
 ) -> None:
     kodi, calls = recording_kodi([player], canseek=False)
 
@@ -177,7 +178,7 @@ def test_previous_track_does_not_seek_when_kodi_cannot(
         pytest.param(7322.25, (2, 2, 2, 250), id="hours"),
     ],
 )
-def test_media_seek_time(position: float, time: Tuple[int, int, int, int]) -> None:
+def test_media_seek_time(position: float, time: tuple[int, int, int, int]) -> None:
     kodi, calls = recording_kodi([{"playerid": 2, "type": "video"}])
     value = {"time": dict(zip(("hours", "minutes", "seconds", "milliseconds"), time))}
     expected = sent_to(2, [("Seek", (value,))])

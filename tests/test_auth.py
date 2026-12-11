@@ -6,7 +6,8 @@ import errno
 import re
 import socket
 from http import HTTPStatus
-from typing import Any, Callable, Dict, List, Optional, Type
+from collections.abc import Callable
+from typing import Any
 from unittest.mock import MagicMock
 import warnings
 
@@ -36,9 +37,9 @@ async def start_server(app: web.Application) -> web.AppRunner:
     return runner
 
 
-def http_authorization(username: Optional[str], password: Optional[str]) -> Any:
+def http_authorization(username: str | None, password: str | None) -> Any:
     """Ping over HTTP and return the Authorization header Kodi received."""
-    received: List[Optional[str]] = []
+    received: list[str | None] = []
 
     async def jsonrpc(request: web.Request) -> web.Response:
         received.append(request.headers.get("Authorization"))
@@ -88,7 +89,7 @@ def test_missing_password_is_sent_empty() -> None:
 
 
 def test_websocket_sends_authorization_header() -> None:
-    received: Dict[str, Optional[str]] = {}
+    received: dict[str, str | None] = {}
 
     async def jsonrpc(request: web.Request) -> web.WebSocketResponse:
         received["authorization"] = request.headers.get("Authorization")
@@ -140,7 +141,7 @@ class NoHosts(AbstractResolver):
 
     async def resolve(
         self, host: str, port: int = 0, family: socket.AddressFamily = socket.AF_INET
-    ) -> List[Any]:
+    ) -> list[Any]:
         raise OSError(f"{host} not found")
 
     async def close(self) -> None:
@@ -151,7 +152,7 @@ async def ping(
     host: str,
     port: int,
     raise_for_status: bool = False,
-    resolver: Optional[AbstractResolver] = None,
+    resolver: AbstractResolver | None = None,
     request_timeout: float = 5,
 ) -> None:
     """Ping over HTTP with a new session."""
@@ -172,7 +173,7 @@ async def ping(
 
 
 def ping_with_status(
-    status: int, reason: Optional[str] = None, raise_for_status: bool = False
+    status: int, reason: str | None = None, raise_for_status: bool = False
 ) -> None:
     """Ping a server that answers with the given status."""
 
@@ -213,9 +214,7 @@ def assert_status(
 
 @pytest.mark.parametrize("reason", [None, ""])
 @pytest.mark.parametrize("raise_for_status", [False, True])
-def test_http_rejected_credentials(
-    reason: Optional[str], raise_for_status: bool
-) -> None:
+def test_http_rejected_credentials(reason: str | None, raise_for_status: bool) -> None:
     with pytest.raises(InvalidAuthError) as error:
         ping_with_status(401, reason, raise_for_status)
     assert_status(error, 401, raise_for_status)
@@ -338,7 +337,7 @@ def test_http_unusable_reply(
     reply: bytes,
     keep_open: bool,
     request_timeout: float,
-    wrapped: Type[Exception],
+    wrapped: type[Exception],
     text: str,
 ) -> None:
     with pytest.raises(CannotConnectError) as error:

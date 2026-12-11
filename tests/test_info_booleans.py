@@ -3,7 +3,7 @@
 import asyncio
 import json
 from types import SimpleNamespace
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import aiohttp
 from aiohttp import web
@@ -27,11 +27,11 @@ BOOLEANS = ["System.ScreenSaverActive", "System.DPMSActive"]
     ],
 )
 def test_get_infobooleans(
-    reply: Optional[Dict[str, bool]], expected: Dict[str, bool]
+    reply: dict[str, bool] | None, expected: dict[str, bool]
 ) -> None:
-    requests: List[Dict[str, Any]] = []
+    requests: list[dict[str, Any]] = []
 
-    async def run() -> Dict[str, bool]:
+    async def run() -> dict[str, bool]:
         async def jsonrpc(request: web.Request) -> web.WebSocketResponse:
             websocket = web.WebSocketResponse()
             await websocket.prepare(request)
@@ -98,7 +98,7 @@ def test_get_infobooleans(
     ],
 )
 def test_get_infobooleans_error_is_raised(error: Exception) -> None:
-    async def get_info_booleans(**params: Any) -> Dict[str, bool]:
+    async def get_info_booleans(**params: Any) -> dict[str, bool]:
         raise error
 
     server = SimpleNamespace(XBMC=SimpleNamespace(GetInfoBooleans=get_info_booleans))

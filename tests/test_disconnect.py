@@ -5,7 +5,8 @@ import base64
 import gc
 import logging
 import sys
-from typing import Any, Awaitable, Callable, List, Optional
+from collections.abc import Awaitable, Callable
+from typing import Any
 from unittest.mock import MagicMock
 
 import aiohttp
@@ -37,7 +38,7 @@ async def send_invalid_json(websocket: web.WebSocketResponse) -> None:
     await keep_open(websocket)
 
 
-async def start_kodi(handlers: List[Handler], autoclose: bool = True) -> web.AppRunner:
+async def start_kodi(handlers: list[Handler], autoclose: bool = True) -> web.AppRunner:
     """Start a websocket server that runs the next handler for each connection."""
 
     async def jsonrpc(request: web.Request) -> web.WebSocketResponse:
@@ -70,7 +71,7 @@ async def wait_until(condition: Callable[[], bool]) -> None:
 
 
 def test_callback_when_kodi_closes_the_connection() -> None:
-    errors: List[Optional[BaseException]] = []
+    errors: list[BaseException | None] = []
 
     async def run() -> None:
         runner = await start_kodi([close_now])
@@ -91,8 +92,8 @@ def test_callback_when_kodi_closes_the_connection() -> None:
 
 
 def test_callback_gets_the_error() -> None:
-    errors: List[Optional[BaseException]] = []
-    unhandled: List[Any] = []
+    errors: list[BaseException | None] = []
+    unhandled: list[Any] = []
 
     async def run() -> None:
         asyncio.get_running_loop().set_exception_handler(
@@ -119,7 +120,7 @@ def test_callback_gets_the_error() -> None:
 
 
 def test_no_callback_on_close() -> None:
-    errors: List[Optional[BaseException]] = []
+    errors: list[BaseException | None] = []
 
     async def run() -> None:
         runner = await start_kodi([keep_open])
@@ -141,8 +142,8 @@ def test_no_callback_on_close() -> None:
 
 
 def test_no_callback_when_close_aborts_the_connection() -> None:
-    errors: List[Optional[BaseException]] = []
-    unhandled: List[Any] = []
+    errors: list[BaseException | None] = []
+    unhandled: list[Any] = []
 
     async def run() -> None:
         asyncio.get_running_loop().set_exception_handler(
@@ -186,8 +187,8 @@ def test_no_callback_when_close_aborts_the_connection() -> None:
 
 
 def test_no_callback_when_connect_aborts_a_closing_connection() -> None:
-    errors: List[Optional[BaseException]] = []
-    unhandled: List[Any] = []
+    errors: list[BaseException | None] = []
+    unhandled: list[Any] = []
 
     async def run() -> None:
         asyncio.get_running_loop().set_exception_handler(
@@ -231,7 +232,7 @@ def test_no_callback_when_connect_aborts_a_closing_connection() -> None:
 
 
 def test_no_callback_when_connect_fails() -> None:
-    errors: List[Optional[BaseException]] = []
+    errors: list[BaseException | None] = []
 
     async def run() -> None:
         async def handle(
@@ -274,7 +275,7 @@ def test_no_callback_when_connect_fails() -> None:
     ],
 )
 def test_no_callback_on_close_from_a_notification_handler(eager: bool) -> None:
-    calls: List[Any] = []
+    calls: list[Any] = []
 
     async def send_quit(websocket: web.WebSocketResponse) -> None:
         await websocket.send_json(
@@ -334,9 +335,9 @@ def lose_connection(register: Callable[[Any], None]) -> None:
 
 
 def test_async_callback_is_awaited() -> None:
-    calls: List[str] = []
+    calls: list[str] = []
 
-    async def slow(error: Optional[BaseException]) -> None:
+    async def slow(error: BaseException | None) -> None:
         await asyncio.sleep(0.01)
         calls.append("slow")
 
@@ -353,9 +354,9 @@ def test_async_callback_is_awaited() -> None:
 def test_failing_callback_does_not_stop_the_others(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    errors: List[Optional[BaseException]] = []
+    errors: list[BaseException | None] = []
 
-    def failing(error: Optional[BaseException]) -> None:
+    def failing(error: BaseException | None) -> None:
         raise ValueError("boom")
 
     def register(connection: Any) -> None:
@@ -370,7 +371,7 @@ def test_failing_callback_does_not_stop_the_others(
 
 
 def test_remove_callback() -> None:
-    calls: List[str] = []
+    calls: list[str] = []
 
     def register(connection: Any) -> None:
         remove = connection.on_disconnect(lambda error: calls.append("removed"))
@@ -385,7 +386,7 @@ def test_remove_callback() -> None:
 
 
 def test_close_from_a_callback_skips_the_rest() -> None:
-    calls: List[str] = []
+    calls: list[str] = []
 
     async def run() -> None:
         runner = await start_kodi([close_now])
@@ -393,7 +394,7 @@ def test_close_from_a_callback_skips_the_rest() -> None:
             async with aiohttp.ClientSession() as session:
                 connection = connect_to(runner, session)
 
-                async def first(error: Optional[BaseException]) -> None:
+                async def first(error: BaseException | None) -> None:
                     calls.append("first")
                     await asyncio.sleep(0)
                     await connection.close()
@@ -414,7 +415,7 @@ def test_close_from_a_callback_skips_the_rest() -> None:
 
 
 def test_reconnect_from_a_callback() -> None:
-    errors: List[Optional[BaseException]] = []
+    errors: list[BaseException | None] = []
     reconnected = []
 
     async def run() -> None:
@@ -423,7 +424,7 @@ def test_reconnect_from_a_callback() -> None:
             async with aiohttp.ClientSession() as session:
                 connection = connect_to(runner, session)
 
-                async def reconnect(error: Optional[BaseException]) -> None:
+                async def reconnect(error: BaseException | None) -> None:
                     errors.append(error)
                     await connection.connect()
                     reconnected.append(connection.connected)
@@ -443,7 +444,7 @@ def test_reconnect_from_a_callback() -> None:
 
 
 def test_callback_survives_reconnect() -> None:
-    errors: List[Optional[BaseException]] = []
+    errors: list[BaseException | None] = []
 
     async def run() -> None:
         runner = await start_kodi([close_now, close_now])
@@ -465,7 +466,7 @@ def test_callback_survives_reconnect() -> None:
 
 
 def test_callback_after_close_and_reconnect() -> None:
-    errors: List[Optional[BaseException]] = []
+    errors: list[BaseException | None] = []
 
     async def run() -> None:
         runner = await start_kodi([keep_open, close_now])
@@ -495,7 +496,7 @@ def test_http_connection_has_no_disconnect_callback() -> None:
 
 
 def test_concurrent_connect_opens_one_connection() -> None:
-    opened: List[int] = []
+    opened: list[int] = []
 
     async def count(websocket: web.WebSocketResponse) -> None:
         opened.append(1)

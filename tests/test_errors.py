@@ -3,7 +3,7 @@
 import asyncio
 import json
 import socket
-from typing import Any, Dict
+from typing import Any
 
 import aiohttp
 from aiohttp import web
@@ -70,7 +70,7 @@ def test_request_without_connection_raises_transport_error() -> None:
     asyncio.run(run())
 
 
-def protocol_error(reply: Dict[str, Any]) -> pykodi.ProtocolError:
+def protocol_error(reply: dict[str, Any]) -> pykodi.ProtocolError:
     """Return the ProtocolError of a request that Kodi answers with the reply."""
 
     async def run() -> pykodi.ProtocolError:
@@ -120,7 +120,7 @@ def protocol_error(reply: Dict[str, Any]) -> pykodi.ProtocolError:
         pytest.param({"error": {}}, True, id="empty_error_object"),
     ],
 )
-def test_is_error_response(reply: Dict[str, Any], expected: bool) -> None:
+def test_is_error_response(reply: dict[str, Any], expected: bool) -> None:
     assert pykodi.is_error_response(protocol_error(reply)) is expected
 
 

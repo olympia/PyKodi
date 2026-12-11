@@ -6,7 +6,7 @@ import gc
 import inspect
 import logging
 import sys
-from typing import Any, List
+from typing import Any
 
 import aiohttp
 from aiohttp import web
@@ -86,7 +86,7 @@ def test_connect_times_out(timeout: float) -> None:
                     timeout=timeout,
                     session=session,
                 )
-                ended: List[bool] = []
+                ended: list[bool] = []
 
                 async def connect() -> None:
                     try:
@@ -205,7 +205,7 @@ def test_connect_can_be_cancelled() -> None:
                 connection = get_kodi_connection(
                     "127.0.0.1", 8080, port, None, None, timeout=30, session=session
                 )
-                ended: List[bool] = []
+                ended: list[bool] = []
 
                 async def connect() -> None:
                     try:
@@ -231,7 +231,7 @@ def test_connect_can_be_cancelled() -> None:
 
 def test_read_loop_error_is_retrieved(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.DEBUG, logger="pykodi.kodi")
-    unhandled: List[Any] = []
+    unhandled: list[Any] = []
 
     async def jsonrpc(request: web.Request) -> web.WebSocketResponse:
         websocket = web.WebSocketResponse()
@@ -571,7 +571,7 @@ def test_close_stops_a_pending_handshake() -> None:
                 connection = get_kodi_connection(
                     "127.0.0.1", 8080, port, None, None, timeout=30, session=session
                 )
-                lost: List[Any] = []
+                lost: list[Any] = []
                 connection.on_disconnect(lost.append)
                 connecting = asyncio.ensure_future(connection.connect())
                 handshake = await wait_for_handshake(connection)
@@ -691,7 +691,7 @@ def test_cancel_right_after_the_handshake_leaves_no_connection() -> None:
                 connection = get_kodi_connection(
                     "127.0.0.1", 8080, port, None, None, timeout=5, session=session
                 )
-                lost: List[Any] = []
+                lost: list[Any] = []
                 connection.on_disconnect(lost.append)
                 connecting = asyncio.ensure_future(connection.connect())
                 await cancel_when_handshake_ends(connection, connecting)
@@ -752,7 +752,7 @@ def test_cancel_right_after_the_handshake_waits_for_the_close() -> None:
 
 
 def test_cancel_right_after_a_failed_handshake() -> None:
-    unhandled: List[Any] = []
+    unhandled: list[Any] = []
 
     async def run() -> None:
         asyncio.get_running_loop().set_exception_handler(
@@ -903,7 +903,7 @@ def test_read_loop_error_is_retrieved_after_a_cancel_right_after_the_handshake(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.DEBUG, logger="pykodi.kodi")
-    unhandled: List[Any] = []
+    unhandled: list[Any] = []
 
     async def run() -> None:
         asyncio.get_running_loop().set_exception_handler(

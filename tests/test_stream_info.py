@@ -3,7 +3,7 @@
 import asyncio
 import json
 from types import SimpleNamespace
-from typing import Any, Dict, List
+from typing import Any
 
 import aiohttp
 from aiohttp import web
@@ -64,12 +64,12 @@ LABELS = {
 }
 
 
-def fake_kodi(properties: Dict[str, Any], labels: Dict[str, str]) -> Kodi:
-    async def get_properties(playerid: int, requested: List[str]) -> Dict[str, Any]:
+def fake_kodi(properties: dict[str, Any], labels: dict[str, str]) -> Kodi:
+    async def get_properties(playerid: int, requested: list[str]) -> dict[str, Any]:
         assert playerid == PLAYER["playerid"]
         return {key: properties[key] for key in requested if key in properties}
 
-    async def get_info_labels(requested: List[str]) -> Dict[str, str]:
+    async def get_info_labels(requested: list[str]) -> dict[str, str]:
         return {label: labels.get(label, "") for label in requested}
 
     server = SimpleNamespace(
@@ -79,7 +79,7 @@ def fake_kodi(properties: Dict[str, Any], labels: Dict[str, str]) -> Kodi:
     return Kodi(SimpleNamespace(server=server))
 
 
-def stream_info(properties: Dict[str, Any], labels: Dict[str, str]) -> Dict[str, Any]:
+def stream_info(properties: dict[str, Any], labels: dict[str, str]) -> dict[str, Any]:
     return asyncio.run(fake_kodi(properties, labels).get_stream_info(PLAYER))
 
 
@@ -95,7 +95,7 @@ def test_stream_info() -> None:
 
 
 def test_null_info_labels_reply() -> None:
-    async def run() -> Dict[str, Any]:
+    async def run() -> dict[str, Any]:
         async def jsonrpc(request: web.Request) -> web.WebSocketResponse:
             websocket = web.WebSocketResponse()
             await websocket.prepare(request)
@@ -201,7 +201,7 @@ def test_no_video_stream() -> None:
         ("", []),
     ],
 )
-def test_hdr_hints(filename: str, hints: List[str]) -> None:
+def test_hdr_hints(filename: str, hints: list[str]) -> None:
     info = stream_info(PROPERTIES, {"Player.Filename": filename})
 
     assert info["hdrhints"] == hints
@@ -236,7 +236,7 @@ def test_hdr_hints(filename: str, hints: List[str]) -> None:
     ],
 )
 def test_hdr_hints_from_folder(
-    filename: str, folderpath: str, hints: List[str]
+    filename: str, folderpath: str, hints: list[str]
 ) -> None:
     labels = {"Player.Filename": filename, "Player.Folderpath": folderpath}
 

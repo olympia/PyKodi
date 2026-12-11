@@ -1,7 +1,7 @@
 """Tests for the aiohttp session of a connection."""
 
 import asyncio
-from typing import Any, List
+from typing import Any
 
 import aiohttp
 from aiohttp import web
@@ -11,9 +11,9 @@ from pykodi import Kodi, get_kodi_connection
 
 
 @pytest.fixture
-def created_sessions(monkeypatch: pytest.MonkeyPatch) -> List[aiohttp.ClientSession]:
+def created_sessions(monkeypatch: pytest.MonkeyPatch) -> list[aiohttp.ClientSession]:
     """Record every aiohttp session that is created."""
-    sessions: List[aiohttp.ClientSession] = []
+    sessions: list[aiohttp.ClientSession] = []
     client_session = aiohttp.ClientSession
 
     def create(*args: Any, **kwargs: Any) -> aiohttp.ClientSession:
@@ -47,7 +47,7 @@ async def start_kodi() -> web.AppRunner:
 
 
 def test_ws_connect_after_close(
-    created_sessions: List[aiohttp.ClientSession],
+    created_sessions: list[aiohttp.ClientSession],
 ) -> None:
     async def run() -> None:
         runner = await start_kodi()
@@ -72,7 +72,7 @@ def test_ws_connect_after_close(
 
 
 def test_http_close_closes_the_session(
-    created_sessions: List[aiohttp.ClientSession],
+    created_sessions: list[aiohttp.ClientSession],
 ) -> None:
     async def run() -> None:
         connection = get_kodi_connection("127.0.0.1", 8080, None, None, None)

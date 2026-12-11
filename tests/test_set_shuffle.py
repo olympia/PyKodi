@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 import aiohttp
 from aiohttp import web
@@ -11,9 +11,9 @@ from pykodi import Kodi, get_kodi_connection
 
 
 def set_shuffle(
-    players: List[Dict[str, Any]], shuffle: bool = True
-) -> Tuple[bool, List[Dict[str, Any]]]:
-    calls: List[Dict[str, Any]] = []
+    players: list[dict[str, Any]], shuffle: bool = True
+) -> tuple[bool, list[dict[str, Any]]]:
+    calls: list[dict[str, Any]] = []
 
     async def run() -> bool:
         async def jsonrpc(request: web.Request) -> web.WebSocketResponse:

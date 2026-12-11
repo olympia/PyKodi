@@ -5,11 +5,13 @@ import json
 
 import aiohttp
 from aiohttp import web
+import pytest
 
 from pykodi import Kodi, get_kodi_connection
 
 
-def test_param_named_method_is_sent_to_kodi() -> None:
+@pytest.mark.parametrize("name", ["method", "self"])
+def test_param_named_like_an_argument_is_sent_to_kodi(name: str) -> None:
     async def run() -> None:
         async def jsonrpc(request: web.Request) -> web.WebSocketResponse:
             websocket = web.WebSocketResponse()
@@ -39,13 +41,13 @@ def test_param_named_method_is_sent_to_kodi() -> None:
                 await connection.connect()
                 try:
                     result = await Kodi(connection).call_method(
-                        "Addons.ExecuteAddon", method="x"
+                        "Addons.ExecuteAddon", **{name: "x"}
                     )
                 finally:
                     await connection.close()
         finally:
             await runner.cleanup()
 
-        assert result == {"method": "Addons.ExecuteAddon", "params": {"method": "x"}}
+        assert result == {"method": "Addons.ExecuteAddon", "params": {name: "x"}}
 
     asyncio.run(run())

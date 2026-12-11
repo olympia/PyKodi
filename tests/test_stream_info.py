@@ -1,12 +1,15 @@
 """Tests for reading stream and HDR details of the playing item."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 from typing import Any, Dict, List
 
+import aiohttp
+from aiohttp import web
 import pytest
 
-from pykodi import Kodi
+from pykodi import Kodi, get_kodi_connection
 
 PLAYER = {"playerid": 1, "type": "video"}
 
@@ -89,6 +92,47 @@ def test_stream_info() -> None:
     assert info["audiostreams"] == PROPERTIES["audiostreams"]
     assert info["infolabels"] == LABELS
     assert info["hdrhints"] == ["dolbyvision", "hdr10"]
+
+
+def test_null_info_labels_reply() -> None:
+    async def run() -> Dict[str, Any]:
+        async def jsonrpc(request: web.Request) -> web.WebSocketResponse:
+            websocket = web.WebSocketResponse()
+            await websocket.prepare(request)
+            async for message in websocket:
+                call = json.loads(message.data)
+                result = (
+                    PROPERTIES if call["method"] == "Player.GetProperties" else None
+                )
+                await websocket.send_json(
+                    {"jsonrpc": "2.0", "id": call["id"], "result": result}
+                )
+            return websocket
+
+        app = web.Application()
+        app.router.add_get("/jsonrpc", jsonrpc)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        await web.TCPSite(runner, "127.0.0.1", 0).start()
+        port = runner.addresses[0][1]
+        try:
+            async with aiohttp.ClientSession() as session:
+                connection = get_kodi_connection(
+                    "127.0.0.1", 8080, port, None, None, timeout=5, session=session
+                )
+                await connection.connect()
+                try:
+                    return await Kodi(connection).get_stream_info(PLAYER)
+                finally:
+                    await connection.close()
+        finally:
+            await runner.cleanup()
+
+    info = asyncio.run(run())
+
+    assert info["currentvideostream"] == PROPERTIES["currentvideostream"]
+    assert info["infolabels"] == dict.fromkeys(LABELS, "")
+    assert info["hdrhints"] == []
 
 
 def test_cover_art_kept_when_current() -> None:

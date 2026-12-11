@@ -566,6 +566,8 @@ class Kodi:
             self.get_player_properties(player, _STREAM_INFO_PROPERTIES),
             self._server.XBMC.GetInfoLabels(_STREAM_INFO_LABELS),
         )
+        # Kodi answers null once its GUI messenger stopped while shutting down
+        labels = labels or dict.fromkeys(_STREAM_INFO_LABELS, "")
         current = info.get("currentvideostream") or {}
         info["videostreams"] = [
             stream
@@ -582,7 +584,8 @@ class Kodi:
     async def get_infobooleans(self, booleans: List[str]) -> Dict[str, bool]:
         """Get the values of the given info booleans, keyed by the names asked."""
         return cast(
-            Dict[str, bool], await self._server.XBMC.GetInfoBooleans(booleans=booleans)
+            Dict[str, bool],
+            await self._server.XBMC.GetInfoBooleans(booleans=booleans) or {},
         )
 
     async def volume_up(self) -> None:

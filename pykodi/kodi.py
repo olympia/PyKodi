@@ -8,7 +8,8 @@ import functools
 import inspect
 import logging
 import math
-from typing import Any, Callable, Dict, List, Optional, Set, Union, cast
+from collections.abc import Callable
+from typing import Any, cast
 import jsonrpc_base
 import jsonrpc_async
 import jsonrpc_websocket
@@ -52,7 +53,7 @@ _HDR_HINTS = tuple(
 )
 
 
-def _hdr_hints(filename: Optional[str], folderpath: Optional[str]) -> List[str]:
+def _hdr_hints(filename: str | None, folderpath: str | None) -> list[str]:
     """Return the HDR formats named in a file name or in its folder name.
 
     Kodi 21 reports HDR10+ as hdr10 and does not report the HDR10 base layer
@@ -73,19 +74,19 @@ def _hdr_hints(filename: Optional[str], folderpath: Optional[str]) -> List[str]:
 _LOGGER = logging.getLogger(__name__)
 
 NotificationCallback = Callable[[str, Any], Any]
-DisconnectCallback = Callable[[Optional[BaseException]], Any]
+DisconnectCallback = Callable[[BaseException | None], Any]
 
 
 def get_kodi_connection(
     host: str,
     port: int,
-    ws_port: Optional[int],
-    username: Optional[str],
-    password: Optional[str],
+    ws_port: int | None,
+    username: str | None,
+    password: str | None,
     ssl: bool = False,
-    timeout: Optional[float] = 5,
-    session: Optional[aiohttp.ClientSession] = None,
-) -> Union["KodiHTTPConnection", "KodiWSConnection"]:
+    timeout: float | None = 5,
+    session: aiohttp.ClientSession | None = None,
+) -> "KodiHTTPConnection | KodiWSConnection":
     """Returns a Kodi connection."""
     if ws_port is None:
         return KodiHTTPConnection(host, port, username, password, ssl, timeout, session)
@@ -139,14 +140,14 @@ class KodiConnection:
         self,
         host: str,
         port: int,
-        username: Optional[str],
-        password: Optional[str],
+        username: str | None,
+        password: str | None,
         ssl: bool,
-        timeout: Optional[float],
-        session: Optional[aiohttp.ClientSession],
+        timeout: float | None,
+        session: aiohttp.ClientSession | None,
     ) -> None:
         """Initialize the object."""
-        self._kwargs: Dict[str, Any] = {"timeout": timeout, "session": session}
+        self._kwargs: dict[str, Any] = {"timeout": timeout, "session": session}
 
         if username is not None:
             if password is None:
@@ -196,7 +197,7 @@ class KodiConnection:
         """
         raise NotImplementedError("This connection does not stay open")
 
-    def thumbnail_url(self, thumbnail: Optional[str]) -> Optional[str]:
+    def thumbnail_url(self, thumbnail: str | None) -> str | None:
         """Get the URL for a thumbnail."""
         if thumbnail is None:
             return None
@@ -214,17 +215,17 @@ class KodiHTTPConnection(KodiConnection):
         self,
         host: str,
         port: int,
-        username: Optional[str],
-        password: Optional[str],
+        username: str | None,
+        password: str | None,
         ssl: bool,
-        timeout: Optional[float],
-        session: Optional[aiohttp.ClientSession],
+        timeout: float | None,
+        session: aiohttp.ClientSession | None,
     ) -> None:
         """Initialize the object."""
         self._created_session = session is None
         if session is None:
             session = aiohttp.ClientSession()
-        self._session: Optional[aiohttp.ClientSession] = session
+        self._session: aiohttp.ClientSession | None = session
         super().__init__(host, port, username, password, ssl, timeout, session)
 
         http_protocol = "https" if ssl else "http"
@@ -260,11 +261,11 @@ class KodiWSConnection(KodiConnection):
         host: str,
         port: int,
         ws_port: int,
-        username: Optional[str],
-        password: Optional[str],
+        username: str | None,
+        password: str | None,
         ssl: bool,
-        timeout: Optional[float],
-        session: Optional[aiohttp.ClientSession],
+        timeout: float | None,
+        session: aiohttp.ClientSession | None,
     ) -> None:
         """Initialize the object."""
         super().__init__(host, port, username, password, ssl, timeout, session)
@@ -273,18 +274,16 @@ class KodiWSConnection(KodiConnection):
         ws_url = f"{ws_protocol}://{_url_host(host)}:{ws_port}/jsonrpc"
 
         self._ws_server = jsonrpc_websocket.Server(ws_url, **self._kwargs)
-        self._subscriptions: Dict[str, List[NotificationCallback]] = {}
-        self._ws_task: Optional["asyncio.Task[None]"] = None
+        self._subscriptions: dict[str, list[NotificationCallback]] = {}
+        self._ws_task: "asyncio.Task[None]" | None = None
         self._timeout = timeout
-        self._disconnect_callbacks: List[DisconnectCallback] = []
-        self._disconnect_tasks: Set["asyncio.Task[None]"] = set()
+        self._disconnect_callbacks: list[DisconnectCallback] = []
+        self._disconnect_tasks: set["asyncio.Task[None]"] = set()
         # Incremented by close(), so a lost connection can tell it was closed
         self._close_count = 0
-        self._connect_lock: Optional[asyncio.Lock] = None
+        self._connect_lock: asyncio.Lock | None = None
         # The handshake of the running connect(), so close() can stop it
-        self._handshake: Optional[
-            "asyncio.Task[Callable[[asyncio.Task[None]], None]]"
-        ] = None
+        self._handshake: "asyncio.Task[Callable[[asyncio.Task[None]], None]]" | None = None
 
     @property
     def connected(self) -> bool:
@@ -447,7 +446,7 @@ class KodiWSConnection(KodiConnection):
         dispatch.add_done_callback(self._disconnect_tasks.discard)
 
     async def _dispatch_disconnect(
-        self, error: Optional[BaseException], close_count: int
+        self, error: BaseException | None, close_count: int
     ) -> None:
         """Call every disconnect callback until close() is called."""
         for callback in list(self._disconnect_callbacks):
@@ -478,7 +477,7 @@ class KodiWSConnection(KodiConnection):
         await self._close_websocket_bounded(self._ws_task)
 
     async def _close_websocket_bounded(
-        self, task: Optional["asyncio.Task[None]"]
+        self, task: asyncio.Task[None] | None
     ) -> None:
         """Close the websocket, and abort it after the timeout."""
         try:
@@ -488,7 +487,7 @@ class KodiWSConnection(KodiConnection):
                 task.cancel()
                 await asyncio.wait([task])
 
-    async def _close_websocket(self, task: Optional["asyncio.Task[None]"]) -> None:
+    async def _close_websocket(self, task: asyncio.Task[None] | None) -> None:
         """Close the websocket and wait for its read loop to end."""
         await self._ws_server.close()
         if task is not None:
@@ -528,31 +527,31 @@ class Kodi:
             else:
                 raise CannotConnectError(str(error)) from error
 
-    async def get_application_properties(self, properties: List[str]) -> Dict[str, Any]:
+    async def get_application_properties(self, properties: list[str]) -> dict[str, Any]:
         """Get value of given properties."""
         return cast(
-            Dict[str, Any], await self._server.Application.GetProperties(properties)
+            dict[str, Any], await self._server.Application.GetProperties(properties)
         )
 
     async def get_player_properties(
-        self, player: Dict[str, Any], properties: List[str]
-    ) -> Dict[str, Any]:
+        self, player: dict[str, Any], properties: list[str]
+    ) -> dict[str, Any]:
         """Get value of given properties."""
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.Player.GetProperties(player["playerid"], properties),
         )
 
     async def get_playing_item_properties(
-        self, player: Dict[str, Any], properties: List[str]
-    ) -> Dict[str, Any]:
+        self, player: dict[str, Any], properties: list[str]
+    ) -> dict[str, Any]:
         """Get value of given properties."""
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             (await self._server.Player.GetItem(player["playerid"], properties))["item"],
         )
 
-    async def get_stream_info(self, player: Dict[str, Any]) -> Dict[str, Any]:
+    async def get_stream_info(self, player: dict[str, Any]) -> dict[str, Any]:
         """Get the video and audio streams, HDR and display details.
 
         Returns the stream properties of the player, the raw HDR, resolution
@@ -579,12 +578,12 @@ class Kodi:
         info["hdrhints"] = _hdr_hints(
             labels.get("Player.Filename"), labels.get("Player.Folderpath")
         )
-        return cast(Dict[str, Any], info)
+        return cast(dict[str, Any], info)
 
-    async def get_infobooleans(self, booleans: List[str]) -> Dict[str, bool]:
+    async def get_infobooleans(self, booleans: list[str]) -> dict[str, bool]:
         """Get the values of the given info booleans, keyed by the names asked."""
         return cast(
-            Dict[str, bool],
+            dict[str, bool],
             await self._server.XBMC.GetInfoBooleans(booleans=booleans) or {},
         )
 
@@ -596,15 +595,15 @@ class Kodi:
         """Send volume down command."""
         await self._server.Input.ExecuteAction("volumedown")
 
-    async def set_volume_level(self, volume: Union[int, str]) -> None:
+    async def set_volume_level(self, volume: int | str) -> None:
         """Set volume level, range 0-100."""
         await self._server.Application.SetVolume(volume)
 
-    async def mute(self, mute: Union[bool, str]) -> None:
+    async def mute(self, mute: bool | str) -> None:
         """Send (un)mute command."""
         await self._server.Application.SetMute(mute)
 
-    async def _set_play_state(self, state: Union[bool, str]) -> bool:
+    async def _set_play_state(self, state: bool | str) -> bool:
         players = await self.get_players()
         if not players:
             return False
@@ -698,7 +697,7 @@ class Kodi:
         await self._server.Player.Seek(players[0]["playerid"], {"time": time})
         return True
 
-    async def play_item(self, item: Dict[str, Any]) -> None:
+    async def play_item(self, item: dict[str, Any]) -> None:
         await self._server.Player.Open(**{"item": item})
 
     async def play_channel(self, channel_id: int) -> None:
@@ -717,7 +716,7 @@ class Kodi:
         """Play the given file."""
         await self.play_item({"file": file})
 
-    async def set_shuffle(self, shuffle: Union[bool, str]) -> bool:
+    async def set_shuffle(self, shuffle: bool | str) -> bool:
         """Set shuffle mode, for the first player.
 
         Return False if no player is active.
@@ -737,12 +736,12 @@ class Kodi:
         return await getattr(self._server, method)(**kwargs)
 
     async def add_to_playlist(
-        self, playlist_id: int, item: Union[Dict[str, Any], List[Dict[str, Any]]]
+        self, playlist_id: int, item: dict[str, Any] | list[dict[str, Any]]
     ) -> None:
         """Add to a playlist, item is one Playlist.Item or a list of them."""
         await self._server.Playlist.Add(**{"playlistid": playlist_id, "item": item})
 
-    async def _add_item_to_playlist(self, item: Dict[str, Any]) -> None:
+    async def _add_item_to_playlist(self, item: dict[str, Any]) -> None:
         await self.add_to_playlist(0, item)
 
     async def add_song_to_playlist(self, song_id: int) -> None:
@@ -763,25 +762,25 @@ class Kodi:
 
     async def get_artists(
         self,
-        properties: Optional[List[str]] = None,
+        properties: list[str] | None = None,
         *,
-        filter: Optional[Dict[str, Any]] = None,
-        limits: Optional[Dict[str, int]] = None,
-    ) -> Dict[str, Any]:
+        filter: dict[str, Any] | None = None,
+        limits: dict[str, int] | None = None,
+    ) -> dict[str, Any]:
         """Get artists list."""
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.AudioLibrary.GetArtists(
                 **_build_query(properties=properties, filter=filter, limits=limits)
             ),
         )
 
     async def get_artist_details(
-        self, artist_id: Optional[int] = None, properties: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        self, artist_id: int | None = None, properties: list[str] | None = None
+    ) -> dict[str, Any]:
         """Get artist details."""
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.AudioLibrary.GetArtistDetails(
                 **_build_query(artistid=artist_id, properties=properties)
             ),
@@ -789,13 +788,13 @@ class Kodi:
 
     async def get_albums(
         self,
-        artist_id: Optional[int] = None,
-        album_id: Optional[int] = None,
-        properties: Optional[List[str]] = None,
+        artist_id: int | None = None,
+        album_id: int | None = None,
+        properties: list[str] | None = None,
         *,
-        filter: Optional[Dict[str, Any]] = None,
-        limits: Optional[Dict[str, int]] = None,
-    ) -> Dict[str, Any]:
+        filter: dict[str, Any] | None = None,
+        limits: dict[str, int] | None = None,
+    ) -> dict[str, Any]:
         """Get albums list.
 
         Kodi has no album ID filter for albums, get_album_details() gets one
@@ -804,14 +803,14 @@ class Kodi:
         """
         if album_id:
             raise ValueError("Albums cannot be listed by album_id")
-        id_filter: Dict[str, int] = {}
+        id_filter: dict[str, int] = {}
         if artist_id:
             id_filter["artistid"] = artist_id
         if filter and id_filter:
             raise ValueError("filter cannot be combined with artist_id")
 
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.AudioLibrary.GetAlbums(
                 **_build_query(
                     filter=filter or id_filter, properties=properties, limits=limits
@@ -820,11 +819,11 @@ class Kodi:
         )
 
     async def get_album_details(
-        self, album_id: int, properties: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        self, album_id: int, properties: list[str] | None = None
+    ) -> dict[str, Any]:
         """Get album details."""
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.AudioLibrary.GetAlbumDetails(
                 **_build_query(albumid=album_id, properties=properties)
             ),
@@ -832,19 +831,19 @@ class Kodi:
 
     async def get_songs(
         self,
-        artist_id: Optional[int] = None,
-        album_id: Optional[int] = None,
-        properties: Optional[List[str]] = None,
+        artist_id: int | None = None,
+        album_id: int | None = None,
+        properties: list[str] | None = None,
         *,
-        filter: Optional[Dict[str, Any]] = None,
-        limits: Optional[Dict[str, int]] = None,
-    ) -> Dict[str, Any]:
+        filter: dict[str, Any] | None = None,
+        limits: dict[str, int] | None = None,
+    ) -> dict[str, Any]:
         """Get songs list.
 
         Kodi takes one filter, so only one of artist_id, album_id and a
         non-empty filter can be given.
         """
-        id_filter: Dict[str, int] = {}
+        id_filter: dict[str, int] = {}
         if artist_id:
             id_filter["artistid"] = artist_id
         if album_id:
@@ -853,7 +852,7 @@ class Kodi:
             raise ValueError("artist_id, album_id and filter cannot be combined")
 
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.AudioLibrary.GetSongs(
                 **_build_query(
                     filter=filter or id_filter, properties=properties, limits=limits
@@ -862,10 +861,10 @@ class Kodi:
         )
 
     async def get_song_details(
-        self, song_id: int, properties: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        self, song_id: int, properties: list[str] | None = None
+    ) -> dict[str, Any]:
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.AudioLibrary.GetSongDetails(
                 **_build_query(songid=song_id, properties=properties)
             ),
@@ -873,47 +872,47 @@ class Kodi:
 
     async def get_movies(
         self,
-        properties: Optional[List[str]] = None,
+        properties: list[str] | None = None,
         *,
-        filter: Optional[Dict[str, Any]] = None,
-        limits: Optional[Dict[str, int]] = None,
-    ) -> Dict[str, Any]:
+        filter: dict[str, Any] | None = None,
+        limits: dict[str, int] | None = None,
+    ) -> dict[str, Any]:
         """Get movies list."""
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.VideoLibrary.GetMovies(
                 **_build_query(properties=properties, filter=filter, limits=limits)
             ),
         )
 
     async def get_movie_details(
-        self, movie_id: int, properties: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        self, movie_id: int, properties: list[str] | None = None
+    ) -> dict[str, Any]:
         """Get movie details."""
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.VideoLibrary.GetMovieDetails(
                 **_build_query(movieid=movie_id, properties=properties)
             ),
         )
 
     async def get_seasons(
-        self, tv_show_id: Optional[int], properties: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        self, tv_show_id: int | None, properties: list[str] | None = None
+    ) -> dict[str, Any]:
         """Get seasons list."""
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.VideoLibrary.GetSeasons(
                 **_build_query(tvshowid=tv_show_id, properties=properties)
             ),
         )
 
     async def get_season_details(
-        self, season_id: int, properties: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        self, season_id: int, properties: list[str] | None = None
+    ) -> dict[str, Any]:
         """Get songs list."""
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.VideoLibrary.GetSeasonDetails(
                 **_build_query(seasonid=season_id, properties=properties)
             ),
@@ -921,13 +920,13 @@ class Kodi:
 
     async def get_episodes(
         self,
-        tv_show_id: Optional[int],
-        season_id: Optional[int],
-        properties: Optional[List[str]] = None,
+        tv_show_id: int | None,
+        season_id: int | None,
+        properties: list[str] | None = None,
         *,
-        filter: Optional[Dict[str, Any]] = None,
-        limits: Optional[Dict[str, int]] = None,
-    ) -> Dict[str, Any]:
+        filter: dict[str, Any] | None = None,
+        limits: dict[str, int] | None = None,
+    ) -> dict[str, Any]:
         """Get episodes list.
 
         Without tv_show_id Kodi rejects a season above 0 and the genre,
@@ -944,14 +943,14 @@ class Kodi:
             params["season"] = 0
 
         return cast(
-            Dict[str, Any], await self._server.VideoLibrary.GetEpisodes(**params)
+            dict[str, Any], await self._server.VideoLibrary.GetEpisodes(**params)
         )
 
     async def get_episode_details(
-        self, episode_id: int, properties: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        self, episode_id: int, properties: list[str] | None = None
+    ) -> dict[str, Any]:
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.VideoLibrary.GetEpisodeDetails(
                 **_build_query(episodeid=episode_id, properties=properties)
             ),
@@ -959,54 +958,54 @@ class Kodi:
 
     async def get_tv_shows(
         self,
-        properties: Optional[List[str]] = None,
+        properties: list[str] | None = None,
         *,
-        filter: Optional[Dict[str, Any]] = None,
-        limits: Optional[Dict[str, int]] = None,
-    ) -> Dict[str, Any]:
+        filter: dict[str, Any] | None = None,
+        limits: dict[str, int] | None = None,
+    ) -> dict[str, Any]:
         """Get tv shows list."""
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.VideoLibrary.GetTVShows(
                 **_build_query(properties=properties, filter=filter, limits=limits)
             ),
         )
 
     async def get_tv_show_details(
-        self, tv_show_id: Optional[int] = None, properties: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        self, tv_show_id: int | None = None, properties: list[str] | None = None
+    ) -> dict[str, Any]:
         """Get songs list."""
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.VideoLibrary.GetTVShowDetails(
                 **_build_query(tvshowid=tv_show_id, properties=properties)
             ),
         )
 
     async def get_channels(
-        self, channel_group_id: Union[int, str], properties: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        self, channel_group_id: int | str, properties: list[str] | None = None
+    ) -> dict[str, Any]:
         """Get channels list."""
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.PVR.GetChannels(
                 **_build_query(channelgroupid=channel_group_id, properties=properties)
             ),
         )
 
     async def get_channel_details(
-        self, channel_id: int, properties: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        self, channel_id: int, properties: list[str] | None = None
+    ) -> dict[str, Any]:
         return cast(
-            Dict[str, Any],
+            dict[str, Any],
             await self._server.PVR.GetChannelDetails(
                 **_build_query(channelid=channel_id, properties=properties)
             ),
         )
 
-    async def get_players(self) -> List[Dict[str, Any]]:
+    async def get_players(self) -> list[dict[str, Any]]:
         """Return the active player objects."""
-        return cast(List[Dict[str, Any]], await self._server.Player.GetActivePlayers())
+        return cast(list[dict[str, Any]], await self._server.Player.GetActivePlayers())
 
     async def send_notification(
         self,
@@ -1018,12 +1017,12 @@ class Kodi:
         """Display on-screen message."""
         await self._server.GUI.ShowNotification(title, message, icon, displaytime)
 
-    def thumbnail_url(self, thumbnail: Optional[str]) -> Optional[str]:
+    def thumbnail_url(self, thumbnail: str | None) -> str | None:
         """Get the URL for a thumbnail."""
         return self._conn.thumbnail_url(thumbnail)
 
 
-def _build_query(**kwargs: Any) -> Dict[str, Any]:
+def _build_query(**kwargs: Any) -> dict[str, Any]:
     """Build query."""
     return {key: val for key, val in kwargs.items() if val}
 

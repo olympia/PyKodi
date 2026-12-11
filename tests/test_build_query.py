@@ -3,7 +3,8 @@
 import asyncio
 import json
 from types import SimpleNamespace
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 import aiohttp
 from aiohttp import web
@@ -12,17 +13,17 @@ import pytest
 
 from pykodi import Kodi, get_kodi_connection
 
-Call = Tuple[str, Dict[str, Any]]
+Call = tuple[str, dict[str, Any]]
 
 
 def recording_kodi(
-    replies: Optional[Dict[str, Dict[str, Any]]] = None,
-    errors: Optional[Dict[str, Exception]] = None,
-) -> Tuple[Kodi, List[Call]]:
-    calls: List[Call] = []
+    replies: dict[str, dict[str, Any]] | None = None,
+    errors: dict[str, Exception] | None = None,
+) -> tuple[Kodi, list[Call]]:
+    calls: list[Call] = []
 
-    def recorder(name: str) -> Callable[..., Awaitable[Dict[str, Any]]]:
-        async def record(**params: Any) -> Dict[str, Any]:
+    def recorder(name: str) -> Callable[..., Awaitable[dict[str, Any]]]:
+        async def record(**params: Any) -> dict[str, Any]:
             calls.append((name, params))
             if name in (errors or {}):
                 raise (errors or {})[name]
@@ -100,14 +101,14 @@ FIRST_20 = {"start": 0, "end": 20}
 TITLE_RULE = {"field": "title", "operator": "contains", "value": "Example"}
 
 
-def name_rule(field: str) -> Dict[str, str]:
+def name_rule(field: str) -> dict[str, str]:
     return {"field": field, "operator": "contains", "value": "Example"}
 
 
 @pytest.mark.parametrize(QUERY_FIELDS, LIBRARY_QUERIES)
 def test_unfiltered_library_query_omits_filter(
     method: str,
-    arguments: Dict[str, Any],
+    arguments: dict[str, Any],
     positional: int,
     kodi_method: str,
     field: str,
@@ -129,11 +130,11 @@ def test_unfiltered_library_query_omits_filter(
 )
 def test_library_query_sends_filter_and_limits(
     method: str,
-    arguments: Dict[str, Any],
+    arguments: dict[str, Any],
     positional: int,
     kodi_method: str,
     field: str,
-    parameters: Tuple[str, ...],
+    parameters: tuple[str, ...],
 ) -> None:
     kodi, calls = recording_kodi()
     values = {
@@ -151,7 +152,7 @@ def test_library_query_sends_filter_and_limits(
 @pytest.mark.parametrize(QUERY_FIELDS, LIBRARY_QUERIES)
 def test_filter_is_keyword_only(
     method: str,
-    arguments: Dict[str, Any],
+    arguments: dict[str, Any],
     positional: int,
     kodi_method: str,
     field: str,
@@ -195,10 +196,10 @@ def test_filter_is_keyword_only(
 )
 def test_library_id_is_sent_as_filter(
     method: str,
-    library_id: Dict[str, int],
+    library_id: dict[str, int],
     kodi_method: str,
-    id_filter: Dict[str, int],
-    extra: Dict[str, Any],
+    id_filter: dict[str, int],
+    extra: dict[str, Any],
 ) -> None:
     kodi, calls = recording_kodi()
 
@@ -212,7 +213,7 @@ def test_library_id_is_sent_as_filter(
     "library_id", [{"artist_id": 2}, {"album_id": 3}], ids=["artist", "album"]
 )
 def test_filter_with_a_library_id_is_rejected(
-    method: str, library_id: Dict[str, int]
+    method: str, library_id: dict[str, int]
 ) -> None:
     kodi, calls = recording_kodi()
 
@@ -223,7 +224,7 @@ def test_filter_with_a_library_id_is_rejected(
 
 
 def test_filter_and_limits_reach_kodi() -> None:
-    async def run() -> Dict[str, Any]:
+    async def run() -> dict[str, Any]:
         async def jsonrpc(request: web.Request) -> web.WebSocketResponse:
             websocket = web.WebSocketResponse()
             await websocket.prepare(request)
@@ -274,7 +275,7 @@ def test_filter_and_limits_reach_kodi() -> None:
     ],
 )
 def test_library_ids_kodi_cannot_filter_by_are_rejected(
-    method: str, arguments: Dict[str, Any]
+    method: str, arguments: dict[str, Any]
 ) -> None:
     kodi, calls = recording_kodi()
 
@@ -316,7 +317,7 @@ def test_album_id_zero_is_not_rejected() -> None:
     ],
 )
 def test_get_channel_details(
-    channel_id: int, arguments: Dict[str, Any], sent: Dict[str, Any]
+    channel_id: int, arguments: dict[str, Any], sent: dict[str, Any]
 ) -> None:
     reply = {"channeldetails": {"channelid": channel_id, "label": f"Ch {channel_id}"}}
     kodi, calls = recording_kodi({"PVR.GetChannelDetails": reply})
@@ -367,8 +368,8 @@ def test_get_episode_and_song_details(
     method: str,
     id_name: str,
     details: str,
-    arguments: Dict[str, Any],
-    sent: Dict[str, Any],
+    arguments: dict[str, Any],
+    sent: dict[str, Any],
 ) -> None:
     kodi, calls = recording_kodi({method: {details: {id_name: 9, "label": "Example"}}})
 
@@ -485,7 +486,7 @@ DIRECTORY_ITEM = {"directory": "/video", "recursive": False, "media": "video"}
         ),
     ],
 )
-def test_playlist_requests(method: str, arguments: Tuple[Any, ...], sent: Call) -> None:
+def test_playlist_requests(method: str, arguments: tuple[Any, ...], sent: Call) -> None:
     kodi, calls = recording_kodi()
 
     asyncio.run(getattr(kodi, method)(*arguments))
@@ -505,7 +506,7 @@ def test_playlist_requests(method: str, arguments: Tuple[Any, ...], sent: Call) 
     ],
 )
 def test_playlist_error_is_raised(
-    method: str, arguments: Tuple[Any, ...], kodi_method: str
+    method: str, arguments: tuple[Any, ...], kodi_method: str
 ) -> None:
     error = jsonrpc_base.ProtocolError(
         -32602, "Invalid params.", {"code": -32602, "message": "Invalid params."}

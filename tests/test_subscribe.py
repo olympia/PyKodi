@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from typing import Any, List, Tuple
+from typing import Any
 from unittest.mock import MagicMock
 
 import aiohttp
@@ -26,7 +26,7 @@ async def notify(connection, method: str, data: Any = DATA) -> None:
 
 
 def test_all_subscribers_are_called() -> None:
-    calls: List[Tuple[str, str, Any]] = []
+    calls: list[tuple[str, str, Any]] = []
 
     def first(sender: str, data: Any) -> None:
         calls.append(("first", sender, data))
@@ -46,7 +46,7 @@ def test_all_subscribers_are_called() -> None:
 
 
 def test_only_the_notified_method_is_called() -> None:
-    calls: List[str] = []
+    calls: list[str] = []
 
     async def run() -> None:
         connection = ws_connection()
@@ -61,7 +61,7 @@ def test_only_the_notified_method_is_called() -> None:
 
 
 def test_unsubscribe() -> None:
-    calls: List[str] = []
+    calls: list[str] = []
 
     async def run() -> None:
         connection = ws_connection()
@@ -82,7 +82,7 @@ def test_unsubscribe() -> None:
 def test_failing_callback_does_not_stop_the_others(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    calls: List[str] = []
+    calls: list[str] = []
 
     def failing(sender: str, data: Any) -> None:
         raise ValueError("boom")
@@ -101,7 +101,7 @@ def test_failing_callback_does_not_stop_the_others(
 
 
 def test_notification_without_data() -> None:
-    calls: List[Tuple[str, Any]] = []
+    calls: list[tuple[str, Any]] = []
 
     async def run() -> None:
         connection = ws_connection()
@@ -114,7 +114,7 @@ def test_notification_without_data() -> None:
 
 
 def test_subscription_survives_reconnect() -> None:
-    calls: List[Any] = []
+    calls: list[Any] = []
 
     async def kodi(request: web.Request) -> web.WebSocketResponse:
         websocket = web.WebSocketResponse()
